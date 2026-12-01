@@ -1,11 +1,32 @@
+<!-- studio-header:start -->
+<div align="center">
+
+<a href="https://github.com/panghuli-studio"><img src="assets/logo.png" alt="Agent Store" width="88" height="88"></a>
+
 # Agent Store
+
+**Claude Code 和 Codex 的技能、MCP 服务与模型供应商管理工具**
+
+<a href="#quick-start">快速开始</a> · <a href="#documentation">文档</a> · <a href="https://github.com/panghuli-studio/agent-store/issues">问题反馈</a> · <a href="#support">赞助</a>
+
+<a href="https://github.com/panghuli-studio/agent-store/releases"><img src="https://img.shields.io/github/v/release/panghuli-studio/agent-store?style=flat-square&amp;color=8b5cf6" alt="Release"></a>
+
+</div>
+<!-- studio-header:end -->
+
+<a id="overview"></a>
+
+## 项目介绍
 
 Claude Code 和 Codex 的应用商店加本地管理客户端：在网页上找技能（skill）、MCP 服务和模型供应商（provider），一键装进本机的 Claude Code 和 Codex，在桌面客户端里管理已装的东西、切换供应商、查看用量。
 
 - 网页商店（测试环境）：<https://agent-store.tail1eafd1.ts.net>
 - 桌面客户端下载：[GitHub Releases](https://github.com/phenix3443/agent-store/releases/latest)，macOS（通用版）、Windows、Linux（.deb / .rpm / .AppImage）
 
-## 能装什么
+<a id="能装什么"></a>
+
+## 功能
+
 
 | 类别 | 来源 | 装到哪 |
 |---|---|---|
@@ -15,18 +36,12 @@ Claude Code 和 Codex 的应用商店加本地管理客户端：在网页上找�
 
 目录由 `catalog-sync` 工作流每 6 小时从上游同步一次，生成 `catalog.db`。API 只读这份文件，不实时转发上游请求。
 
-## 组成
 
-| 目录 | 是什么 |
-|---|---|
-| `apps/store` | 网页商店，Next.js；同时负责登录（Better Auth） |
-| `apps/api` | API，Hono + Bun；目录读 `catalog.db`，用户、订阅等数据在 `app.db`（SQLite） |
-| `apps/cli` | 命令行 `aas`：搜索、安装、启用/停用、项目级安装、本地代理、用量 |
-| `apps/client-core` | `aas` 和桌面客户端共用的安装逻辑：各工具的配置读写、技能库、安装记录 |
-| `apps/cli-gui` | 桌面客户端，Tauri 2；把 `aas` 作为附带程序打进安装包，处理网页上的 `agent-store://` 安装链接 |
-| `packages/types`、`packages/sdk` | 共享类型和 API 客户端 |
+<a id="quick-start"></a>
+<a id="命令行"></a>
 
-## 命令行
+## 快速开始
+
 
 桌面客户端自带 `aas`（Linux 安装包放在 `/usr/bin/aas`）。从源码运行：
 
@@ -70,7 +85,15 @@ aas backup snapshots && aas backup restore <快照>
 
 按条目合并，冲突的条目保留本机版本并等待选择；需要密钥的条目在新设备上标为缺少密钥。细节见 [`docs/backup-sync.md`](docs/backup-sync.md)。
 
-## 本地开发
+
+<a id="development"></a>
+
+## 开发与架构
+
+<a id="本地开发"></a>
+
+### 本地开发
+
 
 需要 Node 22、pnpm 12、Bun；改桌面客户端还要 Rust 和 [Tauri 的系统依赖](https://v2.tauri.app/start/prerequisites/)。
 
@@ -88,7 +111,26 @@ make dev-env   # 同时启动 API、网页商店和桌面客户端
 - `desktop-shots`：在 Docker 里装 Linux 安装包，点 `agent-store://` 链接走完安装流程并截图
 - `store-screenshots`：网页商店在 390 / 820 / 1440 px、深浅两色、中英两种语言下的截图
 
+
+<a id="组成"></a>
+
+### 项目结构
+
+
+| 目录 | 是什么 |
+|---|---|
+| `apps/store` | 网页商店，Next.js；同时负责登录（Better Auth） |
+| `apps/api` | API，Hono + Bun；目录读 `catalog.db`，用户、订阅等数据在 `app.db`（SQLite） |
+| `apps/cli` | 命令行 `aas`：搜索、安装、启用/停用、项目级安装、本地代理、用量 |
+| `apps/client-core` | `aas` 和桌面客户端共用的安装逻辑：各工具的配置读写、技能库、安装记录 |
+| `apps/cli-gui` | 桌面客户端，Tauri 2；把 `aas` 作为附带程序打进安装包，处理网页上的 `agent-store://` 安装链接 |
+| `packages/types`、`packages/sdk` | 共享类型和 API 客户端 |
+
+
+<a id="documentation"></a>
+
 ## 文档
+
 
 - [`AGENTS.md`](AGENTS.md)：改代码的规则，网页和桌面端界面各以什么为准
 - [`docs/DEPLOY.md`](docs/DEPLOY.md)：测试环境、发布流程、目录同步、登录和支付配置
@@ -96,3 +138,18 @@ make dev-env   # 同时启动 API、网页商店和桌面客户端
 - [`docs/project-scope.md`](docs/project-scope.md)：项目级技能和 MCP：写到哪里、什么时候生效、密钥怎么留在本机
 - [`apps/store/DESIGN.md`](apps/store/DESIGN.md)、[`apps/store/PRODUCT.md`](apps/store/PRODUCT.md)：网页商店的视觉规范和产品说明
 - [`test/e2e/README.md`](test/e2e/README.md)、[`test/desktop-linux/README.md`](test/desktop-linux/README.md)：两套端到端测试
+
+<a id="support"></a>
+
+## 赞助
+
+<!-- studio-support:start -->
+<div align="center">
+
+<a href="https://github.com/sponsors/panghuli-studio"><img src="https://img.shields.io/badge/GitHub-Sponsors-30363d?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=EA4AAA" alt="GitHub Sponsors" height="28"></a>
+<a href="https://paypal.me/phenix3443"><img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&amp;logo=paypal&amp;logoColor=white" alt="PayPal" height="28"></a>
+<a href="https://panghuli-studio.github.io/.github/sponsor/?open=wechat"><img src="https://img.shields.io/badge/WeChat-07C160?style=for-the-badge&amp;logo=wechat&amp;logoColor=white" alt="WeChat Pay" height="28"></a>
+<a href="https://panghuli-studio.github.io/.github/sponsor/?open=alipay"><img src="https://img.shields.io/badge/Alipay-1677FF?style=for-the-badge&amp;logo=alipay&amp;logoColor=white" alt="Alipay" height="28"></a>
+
+</div>
+<!-- studio-support:end -->
