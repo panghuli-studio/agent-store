@@ -1,0 +1,18 @@
+{
+  "title": "Agent Store",
+  "description": "Claude Code 和 Codex 的技能、MCP 服务与模型供应商管理工具",
+  "logo": "assets/logo.png",
+  "navigation": {
+    "快速开始": "#quick-start",
+    "文档": "#documentation",
+    "问题反馈": "https://github.com/panghuli-studio/agent-store/issues",
+    "赞助": "#support"
+  },
+  "badges": [
+    {
+      "label": "Release",
+      "image": "https://img.shields.io/github/v/release/panghuli-studio/agent-store?style=flat-square&color=8b5cf6",
+      "url": "https://github.com/panghuli-studio/agent-store/releases"
+    }
+  ]
+}
