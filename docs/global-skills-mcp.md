@@ -1,6 +1,6 @@
 # Global Skills and MCP management for Claude Code and Codex: current state and phase-one plan
 
-Status: draft plan (SOL-901), revision 4. Revision 4 addresses [#41 comment 6321009403](https://github.com/phenix3443/agent-store/issues/41#issuecomment-6321009403) and the Board decision of 2026-10-22: `--replace` uses the same rule for both tools, a trial round-trip with the installed CLI before any write, so Claude entries that `add-json` cannot restore are rejected too; explicit empty `args`/`env` are equal to their absence under a defined comparison rule (§5.5, §1.1-6). Revision 3 addressed [#41 comment 6320891210](https://github.com/phenix3443/agent-store/issues/41#issuecomment-6320891210): Codex `--replace` only adopts entries the CLI can restore exactly, and rejects the rest before writing (§5.2, §5.5). Revision 2 addressed the review in [#41 comment 6320613986](https://github.com/phenix3443/agent-store/issues/41#issuecomment-6320613986): the source contract goes through the real API (§5.3), the skill lifecycle is explicit (§5.4), MCP ownership and rollback are covered (§5.5, §6.2), G10 is assigned (§5.6), and the acceptance script detects failures (§6). No code changes yet.
+Status: implemented contract. Global skills use the private library and independent per-tool deployments approved in [#111](https://github.com/panghuli-studio/agent-store/issues/111). The isolated acceptance suite validates this model, rather than the retired shared-library lifecycle.
 
 Goal: get each of Claude Code and Codex to recognize and use user-level (global) Skills and MCP servers installed by Agent Store, designing and passing acceptance for each tool separately. Unify code only where a real shared pattern shows up; no forced abstraction up front. Phase one does not cover project-level configuration.
 
@@ -164,7 +164,7 @@ Takeaways:
 
 Shared principles. Each tool follows them on its own; they are not a shared abstraction.
 
-- **The canonical skill store is `~/.agents/skills/<slug>/`**, matching the existing convention and `docs/codex-claude-shared-guidance-design.md`. Agent Store writes only directories it installed itself. Each one carries the marker `.agent-store.json` with `{slug, version, source{repo,ref,resolvedSha,path}, contentHash, runtimeNames{claude,codex}}`. Directories without a marker belong to the user: Agent Store never overwrites or deletes them, and reports a conflict on a name clash.
+- **The private skill library is `~/.agent-store/skills/<slug>/`** (`AS_HOME` can override its root). Neither tool reads it directly; each compatible tool receives its own deployment. Agent Store writes only directories it installed itself. Each one carries the marker `.agent-store.json` with `{slug, version, source{repo,ref,resolvedSha,path}, contentHash, runtimeNames{claude,codex}}`. Directories without a marker belong to the user: Agent Store never overwrites or deletes them, and reports a conflict on a name clash.
 - **Write config through the official CLI first** (`claude mcp add-json/remove --scope user`, `codex mcp add/remove`). Ownership and conflicts are decided by Agent Store's own preflight (§5.5), never by the CLI. Fall back to file edits only when the binary is missing or can't be run safely (below), and then always: abort the write on a parse failure, write atomically (temp file + rename), and back up to `~/.agents/agent-store/backups/<ts>/` first.
 - **Finding the binary** (`findCli` in `apps/client-core/src/config/cli-runner.ts`). `AS_CLAUDE_BIN` / `AS_CODEX_BIN` override the lookup; an empty value means not installed.
   - macOS and Linux: the first executable `<dir>/claude` (or `codex`) on `PATH`.
@@ -227,53 +227,26 @@ Updates replace the whole directory. If the content hash differs from the marker
 
 - `apps/api` unit test: the real record `skill/skills-canvas-design.json` from registry `8c4a806` goes through `mapItem` and gives `source.dir=="skills/canvas-design"`.
 - The e2e fixture server builds its responses through the same `mapItem` from DB-row-shaped records instead of raw objects, so no field can exist that production doesn't return.
-- The fixture serves a codeload-shaped tarball whose skill has `references/token.md`. The installed `~/.agents/skills/<slug>/references/token.md` must exist, and the `--use` step reads the token from it.
+- The fixture serves a codeload-shaped tarball whose skill has `references/token.md`. The installed `~/.agent-store/skills/<slug>/references/token.md` must exist, and the `--use` step reads the token from it.
 
-### 5.4 Skill lifecycle (fixes the Q1 contradiction)
+### 5.4 Skill lifecycle
 
-Facts that bind the design:
+The library is outside every tool's read path. Claude Code and Codex each use a recorded deployment under their own skills directory; the directory name resolves to the same runtime name in both tools. The marker records the per-tool runtime names, and the registry records deployment path, mode and content hash.
 
-- Content lives in `~/.agents/skills` (the convention), and Codex reads that directory natively. So **installed ⇒ visible to Codex**.
-- The only Codex-side off switch is `[[skills.config]] enabled=false`, which is out of phase one.
+| Operation | Effect | State |
+| --- | --- | --- |
+| `install <slug>` | Stage the complete library directory, register it, then deploy to every compatible tool | Only successful deployments are enabled |
+| `install <slug> --target <tool>` | Install the library and deploy only to the selected compatible tool | The other tool stays disabled and does not recognize it |
+| `enable <slug> --for <tool>` | Create the selected tool's managed symlink, or recorded copy where links are unavailable | The other tool is unchanged |
+| `disable <slug> --for <tool>` | Remove only that tool's matching deployment; keep the library and the other deployment | The selected tool no longer recognizes it |
+| `uninstall <slug>` | Remove matching deployments, the unchanged owned library directory, then the registry entry | Neither tool recognizes it |
+| `sync` | Reconcile enabled deployments under their ownership records | Foreign or modified targets are refused |
 
-Supported operations in phase one:
+A skill's catalog slug names its library directory; its safe frontmatter name determines the deployment directory. For example, the probe library is `as-probe-skill`, while both tool deployments are named `as-probe-codeword`. Nothing is deployed to the native shared `~/.agents/skills` root.
 
-| Operation | Effect | `enabledFor` | Notes |
-| --- | --- | --- | --- |
-| `install <slug>` | Content into `~/.agents/skills/<slug>` (§5.3); then create the Claude symlink | `codex:true`, `claude:true` | A skill whose `compatibleWith` lacks `codex` is **rejected** ("~/.agents/skills is shared with Codex"). PR2b adds `codex` to the registry skills that pass validation; that PR merges before PR4 ships |
-| `install <slug> --target codex` | Content only, no Claude symlink | `codex:true`, `claude:false` | |
-| `install <slug> --target claude` | **Rejected** for skills | — | Codex would see the skill anyway; the error says so and suggests `--target codex` + `enable claude`, or a plain install |
-| `enable <slug> claude` | Create the symlink; conflict if `~/.claude/skills/<slug>` exists and isn't our symlink | `claude:true` | Re-enable after disable is the same operation |
-| `disable <slug> claude` | Remove only our symlink; **content stays** | `claude:false` | |
-| `enable <slug> codex` | No-op when installed | `codex:true` (already) | |
-| `disable <slug> codex` | **Rejected** (`CodexSkillDisableUnsupported`: "uninstall to remove the skill from Codex") | unchanged | Deferred to a later phase via `[[skills.config]]` |
-| `uninstall <slug>` | Remove our Claude symlink, then the content directory (marker matches; hash changed → needs `--force`), then the registry entry | entry removed | |
-| `sync` | Claude: recreate a missing symlink when `claude:true`. Codex: report the content as missing (no rewrite) | not changed by sync | Drift goes to `as doctor` |
+A partial install tries every compatible tool and reports the first refusal after the attempts. The registry records only successful deployments. A user's pre-existing directory remains untouched; a refused Claude deployment does not prevent a valid Codex deployment. Missing registry flags mean disabled. Explicit force and recorded copy modes retain the ownership rules in §0.
 
-Partial failure:
-
-- Install writes in this order: staged content → rename → registry entry `{codex:true, claude:false}` → symlink → `claude:true`.
-- A symlink failure leaves the registry truthful (`claude:false`), and the CLI exits non-zero naming the step. `as enable <slug> claude` recovers.
-- Any failure before the rename leaves no trace: the temp directory is deleted.
-
-Callers:
-
-- The CLI enable/disable commands surface the rejection as a non-zero exit.
-- The RPC path (`commands/rpc.ts`) returns the error to the caller.
-- The desktop client calls enable/disable only from `ProviderConfigPanel.tsx:175` (providers). There is no skill toggle, so **phase one changes no UI**, and the design-file requirement does not apply. A future skill toggle must first be added to `docs/ui/Agent Store.dc.html`.
-
-Acceptance for both tools, run by `accept-global --isolated`:
-
-1. install
-2. Claude and Codex both recognize the skill
-3. `disable claude` → Claude no longer lists it, Codex still does
-4. `disable codex` → rejected, exits non-zero, state unchanged
-5. `enable claude` → recognized again
-6. `install --target claude` → rejected
-7. uninstall → neither tool lists it, and the directory and symlink are gone
-8. Partial failure: a pre-existing real directory `~/.claude/skills/<slug>` makes the symlink step fail. Expect a non-zero exit, a registry with `claude:false`, Codex still recognizing the skill, and the user's directory untouched.
-
-Each tool's view is re-read in a fresh process after every step; that is the "restart".
+Acceptance re-reads both actual tools from fresh processes after every operation. It checks complete multi-file contents, both deployment links, independent disable/re-enable, one-tool installs, truthful partial-failure state, preserved user directories, and complete uninstall cleanup. A required failure or skipped check never counts as a pass.
 
 ### 5.5 MCP ownership and conflicts (fixes G12)
 
@@ -332,7 +305,7 @@ Each tool is independent: `enable <slug> <tool>` adds that tool's entry and `dis
   - stdio → `env` (Claude `env`, Codex `--env K=V`);
   - http → `{key}` placeholders in `url` are substituted;
   - an `x-bearer: true` property → Claude `headers.Authorization: Bearer <v>`, and for Codex `bearer_token_env_var=<ENV_NAME>` (the value stays in the user's environment; `as config` prints the variable to export).
-- **Required but missing values**: `enable` fails before writing anything ("run `as config <slug>`"). Install still succeeds, and the CLI install exits non-zero with that message only when an enable was requested.
+- **Required but missing values**: install succeeds with the item recorded but disabled, and reports `aas config` followed by the enable command. An explicit `enable` fails before writing either tool configuration. Acceptance checks that refusal for both tools, then supplies the required value and verifies both actual tool views.
 - Unsupported (rejected with a clear error): http headers for Codex other than bearer, sse for Codex, and values containing newlines.
 - **Secret handling**: values are written into the tool config in plaintext (the current behavior for env too). `.claude.json` stays 0600, and `config.toml` is set to 0600 when we create it. This is noted in §8.
 - **Verification**: a fixture MCP `as-probe-mcp-env` started as `node "<dir with space>/probe-env.mjs" --greeting "hello world"`, whose `probe` returns `$PROBE_TOKEN` + argv. `as config` sets `PROBE_TOKEN` (required). Checks:
@@ -430,10 +403,9 @@ Each PR runs `pnpm lint && pnpm type-check && pnpm test` plus its `accept-global
 
 - **Concurrent writes**: a running Claude Code also writes `.claude.json`. Going through `claude mcp` reduces conflicts and the fallback writes are atomic, but a concurrent overwrite can't be ruled out. Real acceptance closes interactive sessions first, and restore touches only the `mcpServers` subtree.
 - **Unstable interfaces**: Codex `app-server` is marked experimental; the Claude init fields and the directory-vs-frontmatter naming (§1.1-5) are not contracts either. The script prints both versions on failure, and the naming behavior is re-checked in `--isolated`.
-- **Codex sees every installed skill**: there is no per-tool Codex disable in phase one (§5.4), and installs of skills not declared Codex-compatible are rejected.
+- **Per-tool isolation**: the private library must stay outside tool read paths. Dedicated deployment records control enable/disable independently; native shared-root name clashes remain conflicts.
 - **Unpinned sources**: registry `ref` is a branch; we pin the resolved SHA in the marker, but a reinstall can pick up new upstream content. Updates require `--force` when local content changed.
 - **Shared `~/.agents/skills`**: many skills there are maintained by hand or by other tools, so name and frontmatter-name clashes are possible. The marker, conflict and collision rules apply.
-- **This machine's current real state**: `~/.claude/skills` holds 95 real directories and `~/.agents/skills` 110 entries (counted 2026-10-21 by `ls`, contents not read). They have no marker, so they count as user-owned and are never migrated or removed.
 - **Codex drops comments inside `mcp_servers`**: any `codex mcp add/remove`, ours included, removes comments in `[mcp_servers.*]` tables (§1.1-4). Values are kept and the real-acceptance restore (§6.2) puts back the whole `config.toml`; for normal use this is documented as a known CLI behavior, not worked around.
 - **CLI write-back changes between versions**: what `add-json` and `codex mcp add` keep is observed behavior (§1.1-6), not a contract. The `--replace` trial runs with the installed CLI each time and the post-restore check repeats it, so a change shows up as a refused takeover or a non-zero restore with `previous` kept, never as a silent loss. The comparison rule is the only normalization; widening it needs a plan change.
 - **Secrets in plaintext config**: MCP env values end up in `.claude.json`/`config.toml` (0600). Bearer tokens for Codex stay in an environment variable instead.
@@ -442,7 +414,7 @@ Each PR runs `pnpm lint && pnpm type-check && pnpm test` plus its `accept-global
 
 ## 9. Decisions and open questions
 
-- Q1 (resolved by §5.4): no per-tool Codex skill disable in phase one; `disable codex` and `install --target claude` are explicit rejections, and Claude enable/disable is independent.
+- Q1 (resolved by #111 and §5.4): both tools have independent deployments and support targeted install, enable and disable; foreign or locally modified targets are still refused.
 - Q2 (accepted in review): default paths `~/.claude/skills` and `~/.claude.json` when `CLAUDE_CONFIG_DIR` is unset.
 - Q3 (accepted in review): single-file skills without `source` are still installed, and the registry validator warns.
 - Q4 (accepted in review): `--use` runs by hand in phase one; final acceptance requires U1–U4 PASS.

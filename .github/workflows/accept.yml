@@ -28,6 +28,7 @@ jobs:
       - run: pnpm --filter=@as/sdk run build
       - run: pnpm --filter=@as/client-core run build
       - run: npm install -g @anthropic-ai/claude-code @openai/codex
+      - run: pnpm --filter=@as/client-core exec tsc -p ../../scripts/accept-global/tsconfig.json
       - run: bun test scripts/accept-global
       - name: accept-global --isolated
         id: accept

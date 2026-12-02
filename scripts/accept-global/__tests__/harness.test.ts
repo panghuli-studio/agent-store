@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { equalUnderRule } from '../configs'
 import { run } from '../proc'
+import { preflight } from '../real'
 import { Reporter } from '../report'
 import { isolatedRoots, realRoots, suspiciousRealRoot } from '../roots'
 
@@ -68,6 +69,20 @@ test('acceptance roots keep the private library outside native shared skills', (
     expect(realRoots({ HOME: roots.home }, roots.cwd).asHome).toBe(roots.asHome)
     const custom = join(base, 'custom-library')
     expect(realRoots({ HOME: roots.home, AS_HOME: custom }, roots.cwd).asHome).toBe(custom)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('real-mode preflight refuses a user directory at the deployed skill name', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'as-accept-preflight-'))
+  try {
+    const roots = isolatedRoots(base, 'probe')
+    mkdirSync(roots.cwd, { recursive: true })
+    mkdirSync(join(roots.claudeConfigDir, 'skills', 'as-probe-codeword'), { recursive: true })
+    const report = quiet()
+    await preflight(roots, report, 500)
+    expect(report.exitCode()).toBe(1)
   } finally {
     rmSync(base, { recursive: true, force: true })
   }
