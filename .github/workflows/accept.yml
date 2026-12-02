@@ -5,18 +5,12 @@ name: accept
 # the real `as` CLI into temp homes and asks Claude Code and Codex what they
 # loaded. No model credentials are needed.
 #
-# Non-blocking while the PRs of the plan land one by one (items for code that
-# isn't merged yet are expected to FAIL); the last PR of the plan makes it
-# blocking by removing `continue-on-error`.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_call:
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
 
 jobs:
   accept-isolated:
@@ -37,7 +31,6 @@ jobs:
       - run: bun test scripts/accept-global
       - name: accept-global --isolated
         id: accept
-        continue-on-error: true
         run: |
           set -o pipefail
           bun scripts/accept-global.ts --isolated > accept-result.json

@@ -1,13 +1,16 @@
 name: e2e
 
-# Real-agent end-to-end tests. The GitHub runner is already an isolated VM, so
-# these run directly (no Docker): install packages through the `as` CLI, then
-# drive real Claude Code and Codex and assert they actually use the skill + MCP.
+# Deterministic CLI acceptance gates PRs. Real-agent model calls require explicit dispatch.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_real_models:
+        description: Authorize real paid Claude Code and Codex acceptance
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -33,11 +36,39 @@ jobs:
               - '!**/*.md'
               - '!docs/**'
 
-  # A job skipped by `if` reports success, so docs-only PRs pass the required
-  # `e2e` check without calling the paid model providers.
-  e2e:
+  acceptance:
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch' }}
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/accept.yml
+
+  e2e:
+    needs: [changes, acceptance]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Required deterministic acceptance passed
+        env:
+          CLASSIFIED: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          ACCEPTANCE: ${{ needs.acceptance.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          test "$CLASSIFIED" = success
+          if [ "$CODE" = true ] || [ "$EVENT" = workflow_dispatch ]; then
+            test "$ACCEPTANCE" = success
+          else
+            test "$ACCEPTANCE" = skipped
+          fi
+
+  real-agents:
+    needs: acceptance
+    if: github.event_name == 'workflow_dispatch' && inputs.run_real_models
+    timeout-minutes: 20
+    concurrency:
+      group: agent-store-paid-model-acceptance
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
