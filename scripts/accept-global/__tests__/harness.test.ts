@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 import { equalUnderRule } from '../configs'
 import { run } from '../proc'
+import { preflight } from '../real'
 import { Reporter } from '../report'
-import { suspiciousRealRoot } from '../roots'
+import { isolatedRoots, realRoots, suspiciousRealRoot } from '../roots'
 
 const quiet = () => new Reporter(() => {})
 
@@ -55,4 +59,32 @@ test('run() kills a hanging child at the bound', async () => {
   expect(res.timedOut).toBe(true)
   expect(res.code).toBeNull()
   expect(res.ms).toBeLessThan(3000)
+})
+
+test('acceptance roots keep the private library outside native shared skills', () => {
+  const base = mkdtempSync(join(tmpdir(), 'as-accept-roots-'))
+  try {
+    const roots = isolatedRoots(base, 'probe')
+    expect(roots.asHome).toBe(join(roots.home, '.agent-store'))
+    expect(realRoots({ HOME: roots.home }, roots.cwd).asHome).toBe(roots.asHome)
+    const custom = join(base, 'custom-library')
+    expect(realRoots({ HOME: roots.home, AS_HOME: custom }, roots.cwd).asHome).toBe(custom)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test.each(['claude', 'shared'] as const)('real-mode preflight refuses a user directory at the deployed name in %s', async target => {
+  const base = mkdtempSync(join(tmpdir(), 'as-accept-preflight-'))
+  try {
+    const roots = isolatedRoots(base, 'probe')
+    mkdirSync(roots.cwd, { recursive: true })
+    const dir = target === 'claude' ? join(roots.claudeConfigDir, 'skills') : join(roots.home, '.agents', 'skills')
+    mkdirSync(join(dir, 'as-probe-codeword'), { recursive: true })
+    const report = quiet()
+    await preflight(roots, report, 500)
+    expect(report.items.find(item => item.name === 'preflight: probe name as-probe-codeword is free')?.status).toBe('FAIL')
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
 })

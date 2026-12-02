@@ -79,7 +79,7 @@ export function equalUnderRule(tool: 'claude' | 'codex', a: unknown, b: unknown)
   return deepEqual(canonicalEntry(tool, a), canonicalEntry(tool, b))
 }
 
-export function readRegistry(r: Roots): { installed: Array<{ slug: string; enabledFor: Record<string, boolean> }> } {
+export function readRegistry(r: Roots): { installed: Array<{ slug: string; category: string; enabledFor: Record<string, boolean> }> } {
   const path = join(r.asHome, 'registry.json')
   if (!existsSync(path)) return { installed: [] }
   return JSON.parse(readFileSync(path, 'utf-8'))
