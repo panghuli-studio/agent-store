@@ -1,4 +1,4 @@
-# Global Skills and MCP management for Claude Code and Codex: current state and phase-one plan
+# Global Skills and MCP management for Claude Code and Codex
 
 Status: implemented contract. Global skills use the private library and independent per-tool deployments approved in [#111](https://github.com/panghuli-studio/agent-store/issues/111). The isolated acceptance suite validates this model, rather than the retired shared-library lifecycle.
 
@@ -6,7 +6,7 @@ Goal: get each of Claude Code and Codex to recognize and use user-level (global)
 
 ## 0. Current layout (2026-11-12, #111 and #101)
 
-This plan predates two owner decisions. Where it disagrees with this section, this section wins; §2 and §5.3–§5.4 describe the layout they replaced.
+This section defines the implemented layout. The tool probes in §1 retain their recorded versions and dates; the acceptance suite rechecks the current installed tools.
 
 - **Home.** Agent Store's own files live in `~/.agent-store/` (`AS_HOME` overrides it), not in `~/.agents/`, which is a convention directory other tools read (Codex reads `~/.agents/skills`). `registry.json`, `mcps/<slug>/`, `providers/<slug>/`, `relay-token`, `relay-state/`, `relay.pid`, `relay-configs.json`, `usage.db`, `budget.json`, `entitlement.json`, `exports/` and `backups/` are there.
 - **Skill library.** `~/.agent-store/skills/<slug>/` holds the whole skill directory and the `.agent-store.json` marker (source repo, commit, path, content hash, runtime names). No tool reads it.
@@ -61,7 +61,7 @@ Paths are relative to `apps/client-core/src/`.
 
 ### 2.1 Skills
 
-- Install: `engine.ts:70-98` fetches the item → `~/.agents/skills/<slug>/` (`paths.ts:11,18-30`, `AS_HOME` default `~/.agents`) → runs `installHook.steps` (`installer/hook-runner.ts`: a `file` step downloads a single URL) → writes `manifest.json` → updates `~/.agents/registry.json`.
+- Install: `engine.ts:70-98` fetches the item → `~/.agents/skills/<slug>/` (`paths.ts:11,18-30`, `AS_HOME` default `~/.agents`) → runs `installHook.steps` (`installer/hook-runner.ts`: a `file` step downloads a single URL) → writes `manifest.json` → updates `~/.agent-store/registry.json`.
 - Enable: `config/claude.ts:89-97` and `config/codex.ts:180-188` **copy** `<item>/skill.md` to `<tool>/skills/<slug>/SKILL.md`; disable/uninstall is `rm -rf`.
 - Package engine: `agent-package-engine.ts:344-360` also copies just one file, into `skills/<publisher>.<name>#<id>/SKILL.md`; no disable/uninstall.
 - Listing/detection only reads `registry.json` (`engine.ts:231-237`); real directories are never scanned.
@@ -250,7 +250,7 @@ Acceptance re-reads both actual tools from fresh processes after every operation
 
 ### 5.5 MCP ownership and conflicts (fixes G12)
 
-Each tool is independent: `enable <slug> <tool>` adds that tool's entry and `disable` removes it. Ownership is recorded per tool in `~/.agents/mcps/<slug>/targets.json`:
+Each tool is independent: `enable <slug> <tool>` adds that tool's entry and `disable` removes it. Ownership is recorded per tool in `~/.agent-store/mcps/<slug>/targets.json`:
 
 ```json
 { "claude": { "name": "<slug>", "written": { ...exact entry we wrote... }, "previous": null },
@@ -364,18 +364,18 @@ The script prints the tool versions, `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, 
 Close interactive Claude Code and Codex sessions first, because both rewrite their config files.
 
 1. **Preflight**: `bun scripts/accept-global.ts --real --preflight`. It fails if any probe name already exists in:
-   - `~/.agents/skills`
+   - the private `~/.agent-store/skills` library, `$CODEX_HOME/skills`, and the native shared `~/.agents/skills` read path
    - `${CLAUDE_CONFIG_DIR:-~/.claude}/skills`
    - `.claude.json` `mcpServers` / `codex mcp get --json`
-   - `~/.agents/registry.json`
-2. **Backup**: `bun scripts/accept-global.ts --real --backup --root ~/.agents/agent-store/accept-backup/<ts>` (the root is explicit and printed; it must not exist yet). It stores:
-   - `manifest.json`: whether each config file existed, its sha256, and the top-level entry list of both skills directories (name, type, symlink target, and a content hash for real directories, so restore can tell which ones changed);
+   - `~/.agent-store/registry.json`
+2. **Backup**: `bun scripts/accept-global.ts --real --backup --root ~/.agent-store/accept-backup/<ts>` (the root is explicit and printed; it must not exist yet). It stores:
+   - `manifest.json`: whether each config file existed, its sha256, and the top-level entry lists of the private library and both deployment directories (name, type, symlink target, and a content hash for real directories, so restore can tell which ones changed);
    - copies of `.claude.json`'s `mcpServers` subtree, the whole `config.toml`, and `registry.json`;
-   - `skills.tar` of both skills directories with symlinks preserved.
+   - `skills.tar` of the private library and both deployment directories with symlinks preserved.
 3. **Run**: `bun scripts/accept-global.ts --real --use --root <same root>`. It installs the probes from the fixture API or the real store's test package, runs recognition, lifecycle and U1–U4, uninstalls, then runs the restore check (step 5).
 4. **Real packages**: install one real registry package of each type (for example `context7` and one multi-file skill). Confirm by hand in a new interactive session of each tool (`/skills` and `/mcp` in both). Then uninstall them.
 5. **Restore**: `bun scripts/accept-global.ts --real --restore --root <root>` (also run automatically by `finally`):
-   - Remove top-level entries in both skills directories that are **not** in the manifest. It removes only symlinks or marker directories; anything else is listed and the restore stops for a human decision.
+   - Remove top-level entries in the backed-up library and deployment directories that are **not** in the manifest. It removes only symlinks or marker directories; anything else is listed and the restore stops for a human decision.
    - Re-extract entries that are in the manifest but missing or whose hash changed, from `skills.tar`.
    - Write the saved `mcpServers` subtree back into `.claude.json` atomically (other keys untouched), and restore `config.toml` and `registry.json`. Any of the three files that did not exist before (per the manifest) is deleted instead, `.claude.json` included.
    - Re-list everything and diff against the manifest: skill entries by name, type, target and content hash; `config.toml` and `registry.json` by sha256; `.claude.json` by a deep-equal of `mcpServers` only, since Claude may have changed its own runtime keys. Exit 0 only if all of these match.
