@@ -105,7 +105,7 @@ Each tool is independent: `enable <slug> <tool>` adds that tool's entry and `dis
   - an `x-bearer: true` property → Claude `headers.Authorization: Bearer <v>`, and for Codex `bearer_token_env_var=<ENV_NAME>` (the value stays in the user's environment; `as config` prints the variable to export).
 - **Required but missing values**: install succeeds with the item recorded but disabled, and reports `aas config` followed by the enable command. An explicit `enable` fails before writing either tool configuration. Acceptance checks that refusal for both tools, then supplies the required value and verifies both actual tool views.
 - Unsupported (rejected with a clear error): http headers for Codex other than bearer, sse for Codex, and values containing newlines.
-- **Secret handling**: values are written into the tool config in plaintext (the current behavior for env too). `.claude.json` stays 0600, and `config.toml` is set to 0600 when we create it. 
+- **Secret handling**: values are written into the tool config in plaintext (the current behavior for env too). `.claude.json` stays 0600, and `config.toml` is set to 0600 when we create it.
 - **Verification**: a fixture MCP `as-probe-mcp-env` started as `node "<dir with space>/probe-env.mjs" --greeting "hello world"`, whose `probe` returns `$PROBE_TOKEN` + argv. `as config` sets `PROBE_TOKEN` (required). Checks:
   - before config, enable fails;
   - after config, both tools' recognition check lists `probe`;
@@ -167,4 +167,3 @@ Close interactive Claude Code and Codex sessions first, because both rewrite the
 - **Secrets in plaintext config**: MCP env values end up in `.claude.json`/`config.toml` (0600). Bearer tokens for Codex stay in an environment variable instead.
 - **Credentials for `--use`**: `auth.json` copies stay in the temp directory and are deleted in `finally`.
 - **Agent machines**: Paperclip runs point `CLAUDE_CONFIG_DIR`/`CODEX_HOME` at agent profiles; The acceptance identity check refuses those for `--real`.
-
