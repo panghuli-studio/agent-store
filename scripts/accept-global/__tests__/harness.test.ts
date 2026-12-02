@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 import { equalUnderRule } from '../configs'
 import { run } from '../proc'
 import { Reporter } from '../report'
-import { suspiciousRealRoot } from '../roots'
+import { isolatedRoots, realRoots, suspiciousRealRoot } from '../roots'
 
 const quiet = () => new Reporter(() => {})
 
@@ -55,4 +58,17 @@ test('run() kills a hanging child at the bound', async () => {
   expect(res.timedOut).toBe(true)
   expect(res.code).toBeNull()
   expect(res.ms).toBeLessThan(3000)
+})
+
+test('acceptance roots keep the private library outside native shared skills', () => {
+  const base = mkdtempSync(join(tmpdir(), 'as-accept-roots-'))
+  try {
+    const roots = isolatedRoots(base, 'probe')
+    expect(roots.asHome).toBe(join(roots.home, '.agent-store'))
+    expect(realRoots({ HOME: roots.home }, roots.cwd).asHome).toBe(roots.asHome)
+    const custom = join(base, 'custom-library')
+    expect(realRoots({ HOME: roots.home, AS_HOME: custom }, roots.cwd).asHome).toBe(custom)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
 })
