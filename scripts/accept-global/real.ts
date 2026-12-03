@@ -79,7 +79,7 @@ function atomicWrite(path: string, data: string | Uint8Array): void {
 // ── Preflight ────────────────────────────────────────────────────────────────
 
 export async function preflight(r: Roots, rep: Reporter, timeoutMs: number): Promise<void> {
-  const dirs = skillsDirs(r)
+  const dirs = { ...skillsDirs(r), shared: join(r.home, '.agents', 'skills') }
   let servers: Record<string, unknown> = {}
   try { servers = claudeMcpServers(r) } catch (e) {
     rep.record('setup', 'preflight: .claude.json parses', 'FAIL', String(e))
