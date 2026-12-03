@@ -13,8 +13,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Refresh Ubuntu package metadata
-        run: sudo apt-get update -qq
       - name: Compare the same package range on official archive endpoints
         run: python3 test/desktop-linux/ime/apt-mirror-probe.py
       - uses: actions/upload-artifact@v4
