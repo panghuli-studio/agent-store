@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 
 
 metadata = subprocess.check_output(
@@ -37,3 +38,24 @@ for round_number in range(2):
 complete = [row for row in results if row['complete_range']]
 assert complete, 'No endpoint returned a complete Debian package range'
 assert len({row['range_sha256'] for row in complete}) == 1, 'Package bytes differ between archive endpoints'
+
+config = subprocess.check_output(['apt-config', 'dump'], text=True)
+print('\n'.join(line for line in config.splitlines() if any(
+    key in line for key in ['Acquire::Retries', '::Timeout', '::Dl-Limit', '::Pipeline-Depth']
+)), flush=True)
+expected_sha = next(line.split(': ', 1)[1] for line in metadata.splitlines() if line.startswith('SHA256: '))
+for command in [['apt-get', 'download', 'fonts-noto-cjk'], ['apt-fast', 'download', 'fonts-noto-cjk', '-y']]:
+    with tempfile.TemporaryDirectory() as directory:
+        started = time.monotonic()
+        try:
+            result = subprocess.run(command, cwd=directory, text=True, capture_output=True, timeout=90)
+            archives = list(Path(directory).glob('*.deb'))
+            row = {'command': command, 'exit': result.returncode,
+                   'seconds': time.monotonic() - started,
+                   'sha256_valid': len(archives) == 1 and hashlib.sha256(archives[0].read_bytes()).hexdigest() == expected_sha,
+                   'output': (result.stdout + result.stderr)[-1800:]}
+        except subprocess.TimeoutExpired:
+            row = {'command': command, 'timed_out': True, 'seconds': time.monotonic() - started}
+        print(json.dumps(row), flush=True)
+        results.append(row)
+        Path('/tmp/apt-mirror-probe.json').write_text(json.dumps(results, indent=2))
