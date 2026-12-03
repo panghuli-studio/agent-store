@@ -1,0 +1,25 @@
+name: Ubuntu archive comparison
+on:
+  push:
+    branches: [test/apt-mirror-diagnosis]
+    paths:
+      - '.github/workflows/apt-mirror-probe.yml'
+      - 'test/desktop-linux/ime/apt-mirror-probe.py'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh Ubuntu package metadata
+        run: sudo apt-get update -qq
+      - name: Compare the same package range on official archive endpoints
+        run: python3 test/desktop-linux/ime/apt-mirror-probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apt-mirror-comparison
+          path: /tmp/apt-mirror-probe.json
+          retention-days: 3
