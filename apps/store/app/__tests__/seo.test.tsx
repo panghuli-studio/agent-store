@@ -27,7 +27,7 @@ const { OG_IMAGE, SITE_URL, siteJsonLd, clientJsonLd } = await import('../../lib
 const { ARTICLES } = await import('../../lib/docs')
 const { JsonLd } = await import('../../components/JsonLd')
 const { default: robots } = await import('../robots')
-const { default: sitemap } = await import('../sitemap')
+const { default: sitemap, dynamic: sitemapDynamic } = await import('../sitemap')
 
 const noSearch = { searchParams: Promise.resolve({}) }
 
@@ -57,6 +57,10 @@ test('robots lets crawlers in and names the sitemap', () => {
   const r = robots()
   expect(r.rules).toEqual({ userAgent: '*', allow: '/' })
   expect(r.sitemap).toBe(`${SITE_URL}/sitemap.xml`)
+})
+
+test('the sitemap is built per request, when the catalog API is reachable', () => {
+  expect(sitemapDynamic).toBe('force-dynamic')
 })
 
 test('every sitemap page has its own canonical, title, description and og image', async () => {

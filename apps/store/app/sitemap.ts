@@ -4,6 +4,10 @@ import { resourceHref } from '@/lib/resource'
 import { ARTICLES } from '@/lib/docs'
 import { SITE_URL } from '@/lib/seo'
 
+// Built per request: prerendered at image build time the catalog API is unreachable, and the
+// cached sitemap kept no resource pages at all.
+export const dynamic = 'force-dynamic'
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // The catalog holds ~68k records; the sitemap lists the top page in the store's default order.
   const page = await listResources({ kind: null, q: '', sort: 'default' }, 0, 100).catch(() => null)
