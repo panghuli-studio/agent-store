@@ -13,6 +13,7 @@ import { LocalInstalledProvider } from '@/components/LocalInstalled'
 import { SkipLink } from '@/components/SkipLink'
 import { getCurrentUser } from '@/lib/auth'
 import { enabledLoginProviders } from '@/lib/auth/providers'
+import { OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/seo'
 import './globals.css'
 
 const jakarta = Plus_Jakarta_Sans({
@@ -36,22 +37,20 @@ const notoSansSC = Noto_Sans_SC({
   preload: false,
 })
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://agent-store-alpha.vercel.app'
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: 'Agent Store: Everything your agents need',
-    template: '%s · Agent Store',
+    template: `%s · ${SITE_NAME}`,
   },
   description:
     'Agent 所需，尽在于此。7 万多个技能和 MCP，点一下装进你的 agent，不用再手改配置文件。已支持 Claude Code、Codex，更多 agent 陆续加入。',
   openGraph: {
     type: 'website',
-    siteName: 'Agent Store',
-    url: SITE_URL,
+    siteName: SITE_NAME,
     title: 'Agent Store: Everything your agents need',
     description: '70,000+ skills and MCP servers, one click into your agents. Works with Claude Code and Codex today.',
+    images: [OG_IMAGE],
   },
   twitter: { card: 'summary_large_image' },
 }

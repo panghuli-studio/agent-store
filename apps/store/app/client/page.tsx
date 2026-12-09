@@ -3,6 +3,8 @@ import { headers } from 'next/headers'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
+import { pageMetadata, clientJsonLd } from '@/lib/seo'
+import { JsonLd } from '@/components/JsonLd'
 import { installLink } from '@/lib/desktop-link'
 import { desktopOsFromUserAgent } from '@/lib/desktop-os'
 import { getLatestRelease } from '@/lib/latest-release'
@@ -14,7 +16,7 @@ import { AppShot, SHOTS, WindowFrame } from '@/components/marketing/Window'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('site.client')
-  return { title: t('metaTitle'), description: t('metaDescription') }
+  return pageMetadata({ path: '/client', title: t('metaTitle'), description: t('metaDescription') })
 }
 
 // A real install link as the store builds it; OpenRouter is one of the built-in providers.
@@ -38,6 +40,7 @@ export default async function ClientPage() {
 
   return (
     <>
+      <JsonLd data={clientJsonLd(t('metaDescription'))} />
       <section className="relative pb-[clamp(36px,5vw,64px)] pt-[clamp(64px,9vw,120px)]">
         <div className="wrap split">
           <div className="stack">

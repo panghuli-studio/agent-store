@@ -13,10 +13,12 @@ import { FeatureKeys } from '@/components/marketing/FeatureKeys'
 import { Cta, DownloadButton, SupportedAgents } from '@/components/marketing/Marketing'
 import { ProductDemo } from '@/components/marketing/ProductDemo'
 import { AppShot, SHOTS, WindowFrame } from '@/components/marketing/Window'
+import { pageMetadata, siteJsonLd } from '@/lib/seo'
+import { JsonLd } from '@/components/JsonLd'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('site.home')
-  return { title: { absolute: t('metaTitle') }, description: t('metaDescription') }
+  return pageMetadata({ path: '/', title: t('metaTitle'), description: t('metaDescription'), absoluteTitle: true })
 }
 
 const SHELF_SIZE = 10
@@ -49,6 +51,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
+      <JsonLd data={siteJsonLd(t('metaDescription'))} />
       <section className="hero">
         <div aria-hidden className="beams">
           <i />

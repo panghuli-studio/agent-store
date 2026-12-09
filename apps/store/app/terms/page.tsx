@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo'
 import { LegalPage, type LegalSection } from '@/components/LegalPage'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: '/terms',
   title: '服务条款',
   description: 'Agent Store 服务条款：使用本服务的规则、账号、订阅与免责声明。',
-}
+})
 
 const UPDATED = '2026-07-13'
 
