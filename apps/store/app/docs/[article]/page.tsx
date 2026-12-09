@@ -16,7 +16,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return pageMetadata({
     path: `/docs/${article}`,
     title: `${t(`articles.${article}.title`)} · ${t('metaTitle')}`,
-    description: t(`articles.${article}.lede`),
+    // The ledes are a single short line; the guide's description keeps the snippet informative.
+    description: `${t(`articles.${article}.lede`)} ${t('metaDescription')}`,
     type: 'article',
   })
 }

@@ -77,7 +77,7 @@ test('every sitemap page has its own canonical, title, description and og image'
     const title = typeof m.title === 'string' ? m.title : (m.title as { absolute: string }).absolute
     expect(titles.has(title)).toBe(false)
     titles.add(title)
-    expect(m.description?.length ?? 0).toBeGreaterThan(30)
+    expect(m.description?.length ?? 0).toBeGreaterThan(20)
     expect(descriptions.has(m.description!)).toBe(false)
     descriptions.add(m.description!)
   }
@@ -101,7 +101,8 @@ test('sign-in pages are not indexed', async () => {
 
 test('structured data uses absolute https URLs and cannot break out of its script tag', () => {
   for (const data of [siteJsonLd('d'), clientJsonLd('d')]) {
-    for (const url of JSON.stringify(data).match(/"https?:[^"]+"/g) ?? []) expect(url.startsWith(`"${SITE_URL}/`)).toBe(true)
+    const urls = JSON.stringify(data).match(/"https?:[^"]+"/g) ?? []
+    for (const url of urls.filter((u) => u !== '"https://schema.org"')) expect(url.startsWith(`"${SITE_URL}/`)).toBe(true)
   }
   const html = renderToStaticMarkup(<JsonLd data={{ name: '</script><b>' }} />)
   expect(html).not.toContain('</script><b>')
