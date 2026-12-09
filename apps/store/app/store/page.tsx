@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import type { ExternalSite, ResourceSummary } from '@as/types'
 import { getTranslations } from 'next-intl/server'
 import { listResources, supplementSources, type ListOutcome } from '@/lib/catalog'
@@ -8,6 +9,7 @@ import { ResourceRowsSkeleton } from '@/components/ResourceRows'
 import type { SupplementView } from '@/components/StoreSupplement'
 import { REVIEW_SOURCES } from '@/lib/supplement'
 import { ListHeading, StoreError, StoreHero } from '@/components/StoreToolbar'
+import { pageMetadata } from '@/lib/seo'
 
 const REVIEW_SUPPLEMENT: SupplementView[] = ['offer', 'searching', 'found', 'none', 'unavailable']
 
@@ -21,6 +23,18 @@ interface StorePageProps {
     /** With `state`: opens that state of the search supplement. */
     supplement?: string
   }>
+}
+
+export async function generateMetadata({ searchParams }: StorePageProps): Promise<Metadata> {
+  const sp = await searchParams
+  const query = parseStoreQuery(sp)
+  const t = await getTranslations('store')
+  const path = query.kind ? `/store?category=${query.kind}` : '/store'
+  const title = query.kind ? `${t(`categories.${query.kind}`)} · ${t('metaTitle')}` : t('metaTitle')
+  const metadata = pageMetadata({ path, title, description: t('metaDescription') })
+  // Search results, other sort orders and review states repeat the category pages.
+  if (query.q || query.sort !== 'default' || sp.state !== undefined) metadata.robots = { index: false, follow: true }
+  return metadata
 }
 
 export default async function StorePage({ searchParams }: StorePageProps) {

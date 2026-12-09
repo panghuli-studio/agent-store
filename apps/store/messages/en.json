@@ -1,5 +1,7 @@
 {
   "store": {
+    "metaTitle": "Store",
+    "metaDescription": "Browse skills, MCP servers and model providers, sort by installs, stars or last update, and install them into Claude Code or Codex in one click.",
     "nav": {
       "store": "Store",
       "client": "Desktop app",

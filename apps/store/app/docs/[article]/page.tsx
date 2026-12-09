@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
+import { pageMetadata } from '@/lib/seo'
 import { ARTICLES, fillPrices, type DocSection } from '@/lib/docs'
 import { ArticleToc } from '@/components/docs/ArticleToc'
 import { CodeBlock } from '@/components/docs/CodeBlock'
@@ -12,7 +13,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { article } = await params
   const t = await getTranslations('site.docs')
   if (!ARTICLES.some((a) => a.id === article)) return {}
-  return { title: `${t(`articles.${article}.title`)} · ${t('metaTitle')}`, description: t(`articles.${article}.lede`) }
+  return pageMetadata({
+    path: `/docs/${article}`,
+    title: `${t(`articles.${article}.title`)} · ${t('metaTitle')}`,
+    // The ledes are a single short line; the guide's description keeps the snippet informative.
+    description: `${t(`articles.${article}.lede`)} ${t('metaDescription')}`,
+    type: 'article',
+  })
 }
 
 export default async function DocArticlePage({ params }: { params: Params }) {
