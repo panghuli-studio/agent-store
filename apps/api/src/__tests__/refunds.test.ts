@@ -108,3 +108,21 @@ test('zero-charge snapshots do not revoke a paid entitlement', async () => {
   await apply(event('refund.succeeded', 'ZERO_REFUND', { originalChargedAmount: '0', refundedAmount: '0' }))
   expect(await getPlanByUserId(env, 'USER_1')).toBe('pro')
 })
+
+test('a completed-tag refund cannot reclassify an existing monthly subscription as lifetime', async () => {
+  await apply(event('subscription.activated', 'SUB_PAID', { orderStatus: 'active', billingPeriod: 'monthly' }))
+  await apply(event('refund.succeeded', 'REF_1'))
+  const row = getDb(env).select().from(subscriptions).where(eq(subscriptions.waffoOrderId, 'ORDER_1')).get()
+  expect(row?.billingPeriod).toBe('monthly')
+  expect(row?.status).toBe('active')
+})
+
+test('revoking a lifetime purchase preserves its existing account binding', async () => {
+  await buy()
+  const refund = event('refund.succeeded', 'REF_1')
+  delete refund.data.merchantProvidedBuyerIdentity
+  await apply(refund)
+  const row = getDb(env).select().from(subscriptions).where(eq(subscriptions.waffoOrderId, 'ORDER_1')).get()
+  expect(row?.buyerIdentity).toBe('USER_1')
+  expect(row?.status).toBe('canceled')
+})
