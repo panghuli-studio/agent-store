@@ -47,6 +47,9 @@ test('partial refunds accumulate once per payment and full lifetime refunds revo
   const first = event('refund.succeeded', 'REF_1', { refundedAmount: '100.00' })
   await apply(first)
   await apply(first)
+  const replay = event('refund.succeeded', 'REDELIVERY', { refundedAmount: '129.00' })
+  replay.eventId = 'REF_1'
+  await apply(replay)
   expect(await getPlanByUserId(env, 'USER_1')).toBe('pro')
   expect(getDb(env).select().from(paymentRefunds).all()).toHaveLength(1)
   await apply(event('refund.failed', 'REF_FAILED'))

@@ -43,7 +43,7 @@ export async function recordWebhook(
           throw new Error('Refund order environment does not match')
         }
       }
-      if (record) subscriptionUpsertQuery(tx, record).run()
+      if (record && !refund) subscriptionUpsertQuery(tx, record).run()
       if (refund) {
         const { lifetime, ...values } = refund
         tx.insert(paymentRefunds).values({ ...values, eventTimestamp: new Date(refund.eventTimestamp) }).onConflictDoNothing().run()
