@@ -74,3 +74,32 @@ test('the configured test store is accepted after test-environment verification'
   expect(verification).toEqual({ environment: 'test' })
   expect(getDb(env).select().from(subscriptions).all()).toHaveLength(1)
 })
+
+
+test('a completed-tag refund cannot change a stored monthly order into lifetime', async () => {
+  const purchase = event('OWN_STORE', 'subscription.activated')
+  purchase.id = purchase.eventId = 'PURCHASE_1'
+  purchase.timestamp = '2026-11-01T00:00:00.000Z'
+  Object.assign(purchase.data, { orderStatus: 'active', billingPeriod: 'monthly' })
+  expect((await deliver(purchase, 'OWN_STORE')).status).toBe(200)
+  const refund = event('OWN_STORE', 'refund.succeeded')
+  refund.id = refund.eventId = 'REFUND_1'
+  expect((await deliver(refund, 'OWN_STORE')).status).toBe(200)
+  const row = getDb(env).select().from(subscriptions).all()[0]
+  expect(row?.billingPeriod).toBe('monthly')
+  expect(row?.status).toBe('active')
+})
+
+test('a refund without buyer identity preserves the account bound at purchase', async () => {
+  const purchase = event('OWN_STORE')
+  purchase.id = purchase.eventId = 'PURCHASE_1'
+  purchase.timestamp = '2026-11-01T00:00:00.000Z'
+  expect((await deliver(purchase, 'OWN_STORE')).status).toBe(200)
+  const refund = event('OWN_STORE', 'refund.succeeded')
+  refund.id = refund.eventId = 'REFUND_1'
+  delete (refund.data as { merchantProvidedBuyerIdentity?: string }).merchantProvidedBuyerIdentity
+  expect((await deliver(refund, 'OWN_STORE')).status).toBe(200)
+  const row = getDb(env).select().from(subscriptions).all()[0]
+  expect(row?.buyerIdentity).toBe('USER_1')
+  expect(row?.status).toBe('canceled')
+})
