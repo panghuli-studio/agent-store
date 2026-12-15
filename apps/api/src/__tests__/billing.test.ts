@@ -133,14 +133,11 @@ test('only an active subscription can be canceled, and only a canceling one resu
 })
 
 
-test('a completed full lifetime refund revokes the purchased entitlement', () => {
+test('a completed-tag refund does not establish a lifetime purchase', () => {
   const event = makeEvent('refund.succeeded')
   Object.assign(event.data, {
     orderStatus: 'completed', paymentId: 'PAY_1', refundStatus: 'succeeded',
     refundedAmount: '129.00', originalChargedAmount: '129.00',
-    merchantProvidedBuyerIdentity: 'user-42',
   })
-  const record = subscriptionRecordFromEvent(event)
-  expect(record?.status).toBe('canceled')
-  expect(record?.billingPeriod).toBe('lifetime')
+  expect(subscriptionRecordFromEvent(event)).toBeNull()
 })

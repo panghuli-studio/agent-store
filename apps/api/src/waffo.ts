@@ -4,6 +4,7 @@ import { withTimeout } from './fetch-timeout'
 
 /** Waffo Pancake config, supplied via Cloudflare Workers secrets or local process.env. */
 export type WaffoEnv = {
+  WAFFO_STORE_ID?: string
   WAFFO_MERCHANT_ID?: string
   WAFFO_PRIVATE_KEY?: string
   WAFFO_PRIVATE_KEY_BASE64?: string

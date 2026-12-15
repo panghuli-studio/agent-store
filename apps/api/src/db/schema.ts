@@ -32,6 +32,7 @@ export const subscriptions = sqliteTable('subscriptions', {
   // As Waffo sends them: 'monthly' / 'yearly', or 'lifetime' for the one-time order.
   billingPeriod: text('billing_period'),
   currentPeriodEnd: text('current_period_end'),
+  lifetimePaymentId: text('lifetime_payment_id'),
   createdAt: timestamp('created_at').notNull().default(isoNow),
   updatedAt: timestamp('updated_at').notNull().default(isoNow),
 }, (t) => [

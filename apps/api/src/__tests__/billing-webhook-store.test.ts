@@ -76,23 +76,26 @@ test('the configured test store is accepted after test-environment verification'
 })
 
 
-test('a completed-tag refund cannot change a stored monthly order into lifetime', async () => {
-  const purchase = event('OWN_STORE', 'subscription.activated')
-  purchase.id = purchase.eventId = 'PURCHASE_1'
-  purchase.timestamp = '2026-11-01T00:00:00.000Z'
-  Object.assign(purchase.data, { orderStatus: 'active', billingPeriod: 'monthly' })
-  expect((await deliver(purchase, 'OWN_STORE')).status).toBe(200)
-  const refund = event('OWN_STORE', 'refund.succeeded')
-  refund.id = refund.eventId = 'REFUND_1'
-  expect((await deliver(refund, 'OWN_STORE')).status).toBe(200)
-  const row = getDb(env).select().from(subscriptions).all()[0]
-  expect(row?.billingPeriod).toBe('monthly')
-  expect(row?.status).toBe('active')
-})
+for (const period of ['monthly', 'yearly']) {
+  test(`a completed-tag refund cannot reclassify an existing ${period} subscription`, async () => {
+    const purchase = event('OWN_STORE', 'subscription.activated')
+    purchase.id = purchase.eventId = 'PURCHASE_1'
+    purchase.timestamp = '2026-11-01T00:00:00.000Z'
+    Object.assign(purchase.data, { orderStatus: 'active', billingPeriod: period })
+    expect((await deliver(purchase, 'OWN_STORE')).status).toBe(200)
+    const refund = event('OWN_STORE', 'refund.succeeded')
+    refund.id = refund.eventId = 'REFUND_1'
+    expect((await deliver(refund, 'OWN_STORE')).status).toBe(200)
+    const row = getDb(env).select().from(subscriptions).all()[0]
+    expect(row?.billingPeriod).toBe(period)
+    expect(row?.status).toBe('active')
+  })
+}
 
 test('a refund without buyer identity preserves the account bound at purchase', async () => {
   const purchase = event('OWN_STORE')
-  purchase.id = purchase.eventId = 'PURCHASE_1'
+  purchase.id = 'PURCHASE_1'
+  purchase.eventId = 'PAYMENT_1'
   purchase.timestamp = '2026-11-01T00:00:00.000Z'
   expect((await deliver(purchase, 'OWN_STORE')).status).toBe(200)
   const refund = event('OWN_STORE', 'refund.succeeded')
@@ -102,4 +105,28 @@ test('a refund without buyer identity preserves the account bound at purchase', 
   const row = getDb(env).select().from(subscriptions).all()[0]
   expect(row?.buyerIdentity).toBe('USER_1')
   expect(row?.status).toBe('canceled')
+})
+
+
+test('a first refund is recorded without inferring a lifetime purchase', async () => {
+  const refund = event('OWN_STORE', 'refund.succeeded')
+  expect((await deliver(refund, 'OWN_STORE')).status).toBe(200)
+  expect(getDb(env).select().from(paymentRefunds).all()).toHaveLength(1)
+  expect(getDb(env).select().from(subscriptions).all()).toHaveLength(0)
+})
+
+test('failed and successful events for the same refund ID do not suppress each other', async () => {
+  const purchase = event('OWN_STORE')
+  purchase.id = 'PURCHASE_1'
+  purchase.eventId = 'PAYMENT_1'
+  purchase.timestamp = '2026-11-01T00:00:00.000Z'
+  expect((await deliver(purchase, 'OWN_STORE')).status).toBe(200)
+  const refund = event('OWN_STORE', 'refund.failed')
+  refund.id = refund.eventId = 'REFUND_1'
+  expect((await deliver(refund, 'OWN_STORE')).status).toBe(200)
+  refund.eventType = 'refund.succeeded'
+  expect((await deliver(refund, 'OWN_STORE')).status).toBe(200)
+  const row = getDb(env).select().from(subscriptions).all()[0]
+  expect(row?.status).toBe('canceled')
+  expect(getDb(env).select().from(processedWebhooks).all()).toHaveLength(3)
 })

@@ -1,6 +1,5 @@
 import Decimal from 'decimal.js'
 import type { WebhookEvent, WebhookEventData } from '@waffo/pancake-ts'
-import type { SubscriptionRecord } from './billing'
 
 const Money = Decimal.clone({ precision: 50 })
 type RefundData = WebhookEventData & { refundedAmount?: string; originalChargedAmount?: string }
@@ -15,7 +14,6 @@ export interface RefundRecord {
   amount: string | null
   originalAmount: string | null
   eventTimestamp: string
-  lifetime: SubscriptionRecord | null
 }
 
 function amount(value: string | undefined): string | null {
@@ -44,16 +42,7 @@ export function refundRecordFromEvent(event: WebhookEvent<WebhookEventData>): Re
     refundId: event.eventId, paymentId: data.paymentId, orderId: data.orderId,
     storeId: event.storeId, mode: event.mode === 'test' ? 'test' : 'prod',
     currency: data.currency, amount: amount(data.refundedAmount), originalAmount: amount(data.originalChargedAmount),
-    eventTimestamp: event.timestamp, lifetime: null,
-  }
-  if (data.orderStatus === 'completed') {
-    record.lifetime = {
-      waffoOrderId: data.orderId, buyerEmail: data.buyerEmail,
-      buyerIdentity: data.orderMetadata?.['userId'] ?? data.merchantProvidedBuyerIdentity ?? null,
-      plan: 'pro', status: 'canceled', productName: data.productName ?? null,
-      storeId: record.storeId, mode: record.mode, eventTimestamp: record.eventTimestamp,
-      billingPeriod: 'lifetime', currentPeriodEnd: null,
-    }
+    eventTimestamp: event.timestamp,
   }
   return record
 }

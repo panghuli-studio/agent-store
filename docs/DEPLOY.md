@@ -238,6 +238,7 @@ API 已接入：`POST /api/billing/checkout` 建订单，`POST /api/webhooks/waf
 | 变量 | 用途 |
 |---|---|
 | `WAFFO_MERCHANT_ID` | 商户 ID |
+| `WAFFO_STORE_ID` | 当前测试商店 ID，webhook 验签后必须匹配；缺配置返回 503，跨店返回 403，均不读写账本。平台公钥在同一环境的所有商店共享，验签不能代替本店绑定 |
 | `WAFFO_PRIVATE_KEY_BASE64` | RSA 私钥（base64） |
 | `WAFFO_PRODUCT_ID_PRO_MONTHLY` / `WAFFO_PRODUCT_ID_PRO_YEARLY` / `WAFFO_PRODUCT_ID_LIFETIME` | 产品 ID |
 | `WAFFO_CHECKOUT_SUCCESS_URL` | 付款后跳转。只认这个配置，请求体里的地址会被忽略 |
@@ -257,9 +258,9 @@ cd apps/api && WAFFO_MERCHANT_ID=… WAFFO_PRIVATE_KEY_BASE64=… bun run script
 
 退款申请目前须由客服核验订单并按商户协议处理。Waffo 的[退款文档](https://docs.waffo.ai/features/refunds)明确说明：客户令牌的 `createRefundTicket()` 目前返回 403；商户 API 发起退款会自动批准。不能把商户退款 API 包装成买家提交待审核申请。服务器创建的[客户门户](https://docs.waffo.ai/merchant/customer-portal)目前只能查看退款单，不构成本产品的退款申请入口。
 
-退款记录按商店、环境和付款隔离写入共享 SQLite，成功的终身买断退款按同一付款累计，达到实际收款额才撤回该买断权益；失败、部分、其他付款、重放及较早的购单事件不应误改当前权益。缺少实际退款或收款金额时保留记录，不凭目录价推算全额。订阅退款仅记账，不自动取消后续续费或套用尚未批准的权益政策；正式收费前须确认政策并完成对应验收。[Webhook 协议](https://docs.waffo.ai/api-reference/webhooks)支持部分退款、多次退款及订阅的单次续费退款；退款不会自动取消订阅。不能收到任意 `refund.succeeded` 就把整个订阅设为取消。
+退款记录按商店、环境和付款隔离写入共享 SQLite，仅以已验证 `order.completed` 记录及对应付款标识确认终身买断，再按同一付款累计，达到实际收款额才撤回该买断权益；退款的 `orderStatus` 不用于推定买断。首次退款只记账，迟到购单会重新核对账本，已知月付/年付不重分类；缺少已验证购单或付款绑定的旧记录待核对，不推定撤权。失败、部分、其他付款、重放及较早的购单事件不应误改当前权益。缺少实际退款或收款金额时保留记录，不凭目录价推算全额。订阅退款仅记账，不自动取消后续续费或套用尚未批准的权益政策；正式收费前须确认政策并完成对应验收。[Webhook 协议](https://docs.waffo.ai/api-reference/webhooks)支持部分退款、多次退款及订阅的单次续费退款；退款不会自动取消订阅。不能收到任意 `refund.succeeded` 就把整个订阅设为取消。
 
-支付启用在源码 `billing-availability.ts` 中固定关闭：checkout 返回 503，商户 SDK 构造入口拒绝执行（包括设置脚本），没有环境变量可以解除；webhook 只用 test 平台公钥验签并拒绝 prod 模式。Waffo 商户密钥本身绑定环境，不能靠 `X-Environment: test` 或配置标签证明密钥不是生产密钥，因此当前也不发起真实测试结账。上述事实、技术及中英页面验收均闭环后，解除阻断必须通过单独审定的源码变更。测试支付、真实退款、商店发布与生产配置变更仍须按各自授权操作，不因合并代码而获得授权。
+支付启用在源码 `billing-availability.ts` 中固定关闭：checkout 返回 503，商户 SDK 构造入口拒绝执行（包括设置脚本），没有环境变量可以解除；webhook 只用 test 平台公钥验签并拒绝 prod 模式，再核对 `WAFFO_STORE_ID` 才允许读取或写入账本。Waffo 商户密钥本身绑定环境，不能靠 `X-Environment: test` 或配置标签证明密钥不是生产密钥，因此当前也不发起真实测试结账。上述事实、技术及中英页面验收均闭环后，解除阻断必须通过单独审定的源码变更。测试支付、真实退款、商店发布与生产配置变更仍须按各自授权操作，不因合并代码而获得授权。
 
 ## 本地开发
 

@@ -22,7 +22,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 function event(type: string, id: string, data: Record<string, unknown> = {}): WebhookEvent<WebhookEventData> {
   return {
-    id, eventId: id, eventType: type, timestamp: '2026-12-01T00:00:00.000Z',
+    id, eventId: type === 'order.completed' ? 'PAYMENT_1' : id, eventType: type, timestamp: '2026-12-01T00:00:00.000Z',
     storeId: 'STORE_1', storeName: 'Fixture', mode: 'test',
     data: {
       orderId: 'ORDER_1', paymentId: 'PAYMENT_1', orderStatus: 'completed',
@@ -64,6 +64,7 @@ test('partial refunds accumulate once per payment and full lifetime refunds revo
 
 test('refund before the purchase delivery remains canceled after the late purchase', async () => {
   await apply(event('refund.succeeded', 'REF_1'))
+  expect(getDb(env).select().from(subscriptions).all()).toHaveLength(0)
   const late = event('order.completed', 'PAID')
   late.timestamp = '2026-11-01T00:00:00.000Z'
   await apply(late)
@@ -125,4 +126,13 @@ test('revoking a lifetime purchase preserves its existing account binding', asyn
   const row = getDb(env).select().from(subscriptions).where(eq(subscriptions.waffoOrderId, 'ORDER_1')).get()
   expect(row?.buyerIdentity).toBe('USER_1')
   expect(row?.status).toBe('canceled')
+})
+
+
+test('legacy lifetime records without a verified payment binding remain pending reconciliation', async () => {
+  await buy()
+  getDb(env).update(subscriptions).set({ lifetimePaymentId: null }).where(eq(subscriptions.waffoOrderId, 'ORDER_1')).run()
+  await apply(event('refund.succeeded', 'REF_1'))
+  expect(getDb(env).select().from(paymentRefunds).all()).toHaveLength(1)
+  expect(await getPlanByUserId(env, 'USER_1')).toBe('pro')
 })

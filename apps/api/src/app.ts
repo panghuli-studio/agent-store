@@ -169,7 +169,7 @@ app.post('/api/billing/checkout', async (c) => {
 })
 
 // Waffo webhook receiver. Verifies the RSA signature over the RAW body, dedups
-// on the delivery id, and upserts the subscription. Must respond 200 quickly.
+// by store, environment, event type and business event id, then updates app.db.
 app.post('/api/webhooks/waffo', async (c) => {
   const body = await c.req.text() // raw text — parsing as JSON would break the signature
   const signature = c.req.header('x-waffo-signature')
@@ -178,13 +178,17 @@ app.post('/api/webhooks/waffo', async (c) => {
   try {
     event = verifyWebhook<WebhookEventData>(body, signature, { environment: 'test' })
     if (event.mode !== 'test') return c.text('Production billing is disabled', 403)
+    const expectedStore = c.env?.WAFFO_STORE_ID ?? process.env['WAFFO_STORE_ID']
+    if (!expectedStore) return c.text('Webhook store is not configured', 503)
+    if (event.storeId !== expectedStore) return c.text('Webhook store does not match', 403)
   } catch {
     return c.text('Invalid signature', 401)
   }
 
   try {
-    if (await isWebhookProcessed(c.env, event.id)) return c.text('OK')
-    await recordWebhook(c.env, event.id, event.eventType, subscriptionRecordFromEvent(event), refundRecordFromEvent(event))
+    const key = JSON.stringify([event.storeId, event.mode, event.eventType, event.eventId])
+    if (await isWebhookProcessed(c.env, key)) return c.text('OK')
+    await recordWebhook(c.env, key, event.eventType, subscriptionRecordFromEvent(event), refundRecordFromEvent(event))
   } catch (e) {
     return fail(c, 500, 'Webhook processing failed', e)
   }

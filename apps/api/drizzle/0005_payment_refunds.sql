@@ -1,3 +1,5 @@
+ALTER TABLE `subscriptions` ADD COLUMN `lifetime_payment_id` text;
+--> statement-breakpoint
 CREATE TABLE `payment_refunds` (
   `refund_id` text NOT NULL,
   `payment_id` text NOT NULL,
