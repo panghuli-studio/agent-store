@@ -6,10 +6,12 @@ const controls = ['button', 'input', 'select', 'table', 'label', 'svg'].map((nam
   message: name === 'svg' ? 'Use lucide-react icons.' : 'Use the documented component-library control.',
 }))
 
-export default [
+const designRules = [
   { files: ['**/*.{tsx,jsx}'], rules: { 'no-restricted-syntax': ['error', ...controls] } },
   ...(Object.keys(baseline).length ? [{
     files: Object.keys(baseline).map((file) => file.replace(/[\[\]{}()*?!+@]/g, '\\$&')),
     rules: { 'no-restricted-syntax': ['warn', ...controls] },
   }] : []),
 ]
+
+export default designRules
