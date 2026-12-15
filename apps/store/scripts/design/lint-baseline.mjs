@@ -1,17 +1,11 @@
-import { execFileSync } from 'node:child_process'
+import { checkBaselineHistory } from './baseline-history.mjs'
 import { ESLint } from 'eslint'
 import { readFile, writeFile } from 'node:fs/promises'
 
 const file = new URL('../../eslint.design-baseline.json', import.meta.url)
 const baseline = JSON.parse(await readFile(file, 'utf8'))
 const base = process.env.GITHUB_BASE_REF ? 'origin/' + process.env.GITHUB_BASE_REF : 'origin/main'
-execFileSync('git', ['rev-parse', '--verify', base], { stdio: 'pipe' })
-const entry = 'apps/store/eslint.design-baseline.json'
-const exists = execFileSync('git', ['ls-tree', '--name-only', base, '--', entry], { encoding: 'utf8' }).trim()
-const previous = exists ? JSON.parse(execFileSync('git', ['show', base + ':' + entry], { encoding: 'utf8' })) : null
-if (previous && Object.entries(baseline).some(([name, count]) => count > (previous[name] ?? 0))) {
-  throw new Error('Baseline may only shrink relative to ' + base)
-}
+checkBaselineHistory(baseline, base)
 const results = await new ESLint().lintFiles(['.'])
 const counts = Object.fromEntries(results.flatMap((result) => {
   const count = result.messages.filter((message) => message.ruleId === 'no-restricted-syntax').length

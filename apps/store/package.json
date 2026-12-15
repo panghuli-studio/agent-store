@@ -6,7 +6,7 @@
     "dev": "next dev --webpack --port ${PORT:-3000}",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint . && node scripts/design/lint-baseline.mjs",
+    "lint": "eslint . && node scripts/design/lint-baseline.mjs && node --test scripts/design/baseline-history.test.mjs",
     "type-check": "tsc --noEmit",
     "test": "bun test"
   },
