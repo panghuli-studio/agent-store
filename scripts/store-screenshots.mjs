@@ -124,7 +124,7 @@ for (const locale of LOCALES) {
           await page.locator('[data-item-drawer]').waitFor({ timeout: 30_000 })
           await page.waitForLoadState('networkidle')
         }
-        if (['home', 'pricing', 'terms', 'privacy'].includes(p.name)) {
+        if (['landing', 'pricing', 'terms', 'privacy'].includes(p.name)) {
           const support = page.locator('footer a[href="mailto:agent-store@panghuli.tech"]')
           if (!(await support.isVisible())) throw new Error('Public footer support link is missing')
         }

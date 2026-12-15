@@ -7,7 +7,7 @@ export function legalContent(page: 'terms' | 'privacy', locale: string) {
     monthly: PRICING.monthly.amount, yearly: PRICING.yearly.amount,
     lifetime: PRICING.lifetime.amount, days: String(PRICING.trialDays),
   }
-  const fill = (text: string) => text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? `{${key}}`)
+  const fill = (text: string) => text.replace(/\{(monthly|yearly|lifetime|days)\}/g, (_, key: string) => values[key]!)
   return {
     title: document.title,
     sections: document.sections.map((section) => ({
