@@ -1,3 +1,4 @@
+import { cloneElement } from 'react'
 import { test, expect, mock, afterEach, beforeEach } from 'bun:test'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { intlMock, intlServerMock } from '../../../test-intl'
@@ -48,7 +49,7 @@ afterEach(() => {
 })
 
 const { default: PricingPage } = await import('../page')
-const page = async () => render(await PricingPage())
+const page = async () => render(cloneElement(await PricingPage(), { billingEnabled: true }))
 const pro = () => screen.getByRole('region', { name: 'Pro' })
 const period = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
@@ -184,4 +185,15 @@ test('an old subscription with no recorded period is current on both subscriptio
   expect(within(pro()).getByText('当前方案')).toBeInTheDocument()
   period('终身买断')
   expect(within(pro()).getByText('你已订阅 Pro，这里不能改成其他周期或买断。')).toBeInTheDocument()
+})
+
+
+test('the actual page blocks checkout and trial actions while merchant facts are pending', async () => {
+  render(await PricingPage())
+  expect(screen.getByRole('status').textContent).toContain('真实收费暂未开放')
+  expectNoCheckout()
+  expect(within(pro()).getByRole('link', { name: '联系咨询' }).getAttribute('href')).toBe('mailto:agent-store@panghuli.tech')
+  period('终身买断')
+  expectNoCheckout()
+  expect(createCheckout).not.toHaveBeenCalled()
 })

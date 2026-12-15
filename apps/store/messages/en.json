@@ -218,7 +218,8 @@
       "copyright": "© 2026 Agent Store",
       "cli": "The aas CLI",
       "supported": "Works with Claude Code and Codex today. More agents on the way.",
-      "client": "Desktop app"
+      "client": "Desktop app",
+      "support": "Contact support"
     },
     "marketing": {
       "supLabel": "Supported agents",
@@ -610,7 +611,7 @@
       "viewPlan": "View plan and orders",
       "ownedSubscription": "You're on {plan}. Switching period or buying lifetime isn't available here.",
       "ownedLifetime": "You own Pro Lifetime. No subscription needed.",
-      "merchant": "Payments by Waffo. Prices include tax.",
+      "merchant": "Waffo is the intended payment service; final terms and activation are pending.",
       "compare": {
         "title": "Compare plans",
         "dim": "Where Free and Pro differ.",
@@ -629,7 +630,9 @@
         ],
         "failoverFree": "2",
         "failoverPro": "No limit"
-      }
+      },
+      "unavailable": "Real billing is not open. Prices are test preparation references; payment and trial orders are unavailable.",
+      "contact": "Contact us"
     },
     "download": {
       "metaTitle": "Download",
@@ -847,8 +850,8 @@
     },
     "legal": {
       "updated": "Updated {date}",
-      "zhOnly": "This page is currently available in Chinese only.",
-      "home": "Back to home"
+      "home": "Back to home",
+      "pending": "Test preparation draft: real billing is not enabled. Operator identity, the final refund policy and governing law remain pending."
     },
     "notFound": {
       "metaTitle": "Page not found",

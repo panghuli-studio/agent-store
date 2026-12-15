@@ -218,7 +218,8 @@
       "copyright": "© 2026 Agent Store",
       "cli": "命令行 aas",
       "supported": "已支持 Claude Code、Codex，更多 agent 陆续加入。",
-      "client": "客户端"
+      "client": "客户端",
+      "support": "联系客服"
     },
     "marketing": {
       "supLabel": "已支持的 agent",
@@ -610,7 +611,7 @@
       "viewPlan": "查看方案与订单",
       "ownedSubscription": "你已订阅 {plan}，这里不能改成其他周期或买断。",
       "ownedLifetime": "你已终身买断 Pro，不需要再订阅。",
-      "merchant": "由 Waffo 代收，价格含税。",
+      "merchant": "付款服务拟接入 Waffo，正式条款与启用状态待确认。",
       "compare": {
         "title": "逐项对比",
         "dim": "看清 Free 和 Pro 差在哪。",
@@ -629,7 +630,9 @@
         ],
         "failoverFree": "2 家",
         "failoverPro": "不限"
-      }
+      },
+      "unavailable": "真实收费暂未开放。当前价格仅供测试准备参考，不能创建付款或试用订单。",
+      "contact": "联系咨询"
     },
     "download": {
       "metaTitle": "下载",
@@ -847,8 +850,8 @@
     },
     "legal": {
       "updated": "最后更新：{date}",
-      "zhOnly": "本页目前只有中文版本。",
-      "home": "回到首页"
+      "home": "回到首页",
+      "pending": "测试准备稿：真实收费尚未开放。经营者身份、正式退款政策及适用法律仍待确认。"
     },
     "notFound": {
       "metaTitle": "页面不存在",

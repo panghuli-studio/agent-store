@@ -1,3 +1,4 @@
+import { BILLING_ENABLED } from '@as/types'
 import { headers } from 'next/headers'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { PricingPlans, type OwnedPlan } from '@/components/marketing/PricingPlans'
@@ -15,5 +16,5 @@ async function ownedPlan(): Promise<OwnedPlan | null> {
 }
 
 export default async function PricingPage() {
-  return <PricingPlans owned={await ownedPlan()} />
+  return <PricingPlans owned={await ownedPlan()} billingEnabled={BILLING_ENABLED} />
 }
