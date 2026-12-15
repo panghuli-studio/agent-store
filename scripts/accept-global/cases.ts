@@ -60,7 +60,7 @@ export async function caseRecognition(ctx: Ctx): Promise<void> {
   const r = newRoots(ctx, 'recognition')
   if (ctx.mode === 'isolated') seedUnrelated(r)
   const before = { claude: claudeMcpServers(r), codex: readCodexConfig(r), codexText: readText(codexConfigPath(r)) }
-  const paths = skillPaths(r, SKILL.slug)
+  const paths = skillPaths(r, SKILL.slug, SKILL.runtimeNames)
 
   for (const slug of [SKILL.slug, MCP.slug]) {
     const res = await as(ctx, r, ['install', slug])
@@ -73,15 +73,17 @@ export async function caseRecognition(ctx: Ctx): Promise<void> {
   rep.check('recognition', 'claude: probe MCP connected', claudeMcpStatus(v, MCP.slug) === 'connected',
     viewError(v.claude) ?? `status=${claudeMcpStatus(v, MCP.slug)}`)
   rep.check('recognition', 'claude: probe MCP tool available', claudeHasTool(v, `mcp__${MCP.slug}__${MCP.tool}`))
-  rep.check('recognition', 'claude: skill is a symlink to the shared store', isSymlinkTo(paths.claude, paths.agents), paths.claude)
+  rep.check('recognition', 'claude: skill is a symlink to the private library', isSymlinkTo(paths.claude, paths.agents), paths.claude)
   rep.check('recognition', 'claude: skill directory is complete (references/token.md)',
     (readText(join(paths.claude, 'references', 'token.md')) ?? '').includes(SKILL.token))
 
   const codexSkill = codexSkillCheck(v, SKILL.runtimeNames.codex, paths.agents)
-  rep.check('recognition', 'codex: skill listed once by frontmatter name, from ~/.agents/skills', codexSkill.ok, codexSkill.detail)
+  rep.check('recognition', 'codex: skill listed once through its dedicated deployment', codexSkill.ok, codexSkill.detail)
   rep.check('recognition', 'codex: skill directory is complete (references/token.md)',
     (readText(join(paths.agents, 'references', 'token.md')) ?? '').includes(SKILL.token))
-  rep.check('recognition', 'codex: nothing written to $CODEX_HOME/skills', !exists(paths.codex), paths.codex)
+  rep.check('recognition', 'codex: dedicated deployment links to the private library', isSymlinkTo(paths.codex, paths.agents), paths.codex)
+  rep.check('recognition', 'skill: native shared root receives neither content nor deployment',
+    !exists(join(r.home, '.agents', 'skills', SKILL.slug)) && !exists(join(r.home, '.agents', 'skills', SKILL.runtimeNames.codex)))
   const tools = codexMcpTools(v, MCP.slug)
   rep.check('recognition', 'codex: probe MCP lists its tool', !!tools?.includes(MCP.tool), viewError(v.codex) ?? `tools=${tools?.join(',') ?? 'server missing'}`)
 
@@ -116,7 +118,7 @@ export async function caseSkillLifecycle(ctx: Ctx): Promise<void> {
   const { rep } = ctx
   const slug = SKILL.slug
   const r = newRoots(ctx, 'skill-lifecycle')
-  const paths = skillPaths(r, slug)
+  const paths = skillPaths(r, slug, SKILL.runtimeNames)
   const sec = 'lifecycle' as const
 
   let res = await as(ctx, r, ['install', slug])
@@ -136,46 +138,53 @@ export async function caseSkillLifecycle(ctx: Ctx): Promise<void> {
     viewError(v.claude) ?? viewError(v.codex))
   rep.check(sec, 'skill: disable claude keeps the content', exists(join(paths.agents, 'SKILL.md')))
 
-  const beforeCodexDisable = registryEntry(r, slug)
-  res = await as(ctx, r, ['disable', slug, '--for', 'codex'])
-  rep.check(sec, 'skill: disable codex is rejected (non-zero)', failed(res), excerpt(res))
-  v = await views(ctx, r)
-  rep.check(sec, 'skill: rejected disable codex leaves state unchanged',
-    deepEqual(registryEntry(r, slug)?.enabledFor, beforeCodexDisable?.enabledFor) && codexSkillCheck(v, SKILL.runtimeNames.codex, paths.agents).ok)
-
   res = await as(ctx, r, ['enable', slug, '--for', 'claude'])
   rep.check(sec, 'skill: enable claude exits 0', ok(res), excerpt(res))
   v = await views(ctx, r)
   rep.check(sec, 'skill: claude recognizes it again', claudeHasSkill(v, SKILL.runtimeNames.claude), viewError(v.claude))
+
+  res = await as(ctx, r, ['disable', slug, '--for', 'codex'])
+  rep.check(sec, 'skill: disable codex exits 0', ok(res), excerpt(res))
+  v = await views(ctx, r)
+  rep.check(sec, 'skill: disabling codex leaves claude enabled and visible',
+    deepEqual(registryEntry(r, slug)?.enabledFor, { claude: true, codex: false }) &&
+      v.codex.ok && !codexListsSkill(v, SKILL.runtimeNames.codex) && claudeHasSkill(v, SKILL.runtimeNames.claude))
+  rep.check(sec, 'skill: disable codex removes only its deployment and keeps the library',
+    !exists(paths.codex) && isSymlinkTo(paths.claude, paths.agents) && exists(join(paths.agents, 'SKILL.md')))
+
+  res = await as(ctx, r, ['enable', slug, '--for', 'codex'])
+  rep.check(sec, 'skill: enable codex exits 0', ok(res), excerpt(res))
+  v = await views(ctx, r)
+  rep.check(sec, 'skill: both tools recognize after re-enabling codex',
+    claudeHasSkill(v, SKILL.runtimeNames.claude) && codexSkillCheck(v, SKILL.runtimeNames.codex, paths.agents).ok)
 
   res = await as(ctx, r, ['uninstall', slug])
   rep.check(sec, 'skill: uninstall exits 0', ok(res), excerpt(res))
   v = await views(ctx, r)
   rep.check(sec, 'skill: after uninstall neither tool lists it',
     v.claude.ok && v.codex.ok && !claudeHasSkill(v, SKILL.runtimeNames.claude) && !codexListsSkill(v, SKILL.runtimeNames.codex))
-  rep.check(sec, 'skill: after uninstall directory and symlink gone', !exists(paths.agents) && !exists(paths.claude))
+  rep.check(sec, 'skill: after uninstall library and both deployments gone', !exists(paths.agents) && !exists(paths.claude) && !exists(paths.codex))
 
   if (ctx.mode === 'real') return
 
-  // --target claude is rejected; --target codex installs content only.
-  const t = newRoots(ctx, 'skill-target')
-  const tp = skillPaths(t, slug)
-  res = await as(ctx, t, ['install', slug, '--target', 'claude'])
-  rep.check(sec, 'skill: install --target claude is rejected and suggests --target codex',
-    failed(res) && `${res.stdout}${res.stderr}`.includes('--target codex'), excerpt(res))
-  rep.check(sec, 'skill: rejected --target claude writes nothing', !exists(tp.agents) && !exists(tp.claude) && !registryEntry(t, slug))
-  res = await as(ctx, t, ['install', slug, '--target', 'codex'])
-  rep.check(sec, 'skill: install --target codex exits 0', ok(res), excerpt(res))
-  const te = registryEntry(t, slug)
-  v = await views(ctx, t)
-  rep.check(sec, 'skill: --target codex → codex only, no claude symlink',
-    te?.enabledFor['codex'] === true && te?.enabledFor['claude'] === false && !exists(tp.claude) &&
-      codexSkillCheck(v, SKILL.runtimeNames.codex, tp.agents).ok && v.claude.ok && !claudeHasSkill(v, SKILL.runtimeNames.claude),
-    JSON.stringify(te?.enabledFor))
+  for (const target of ['claude', 'codex'] as const) {
+    const t = newRoots(ctx, `skill-target-${target}`)
+    const tp = skillPaths(t, slug, SKILL.runtimeNames)
+    res = await as(ctx, t, ['install', slug, '--target', target])
+    rep.check(sec, `skill: install --target ${target} exits 0`, ok(res), excerpt(res))
+    const te = registryEntry(t, slug)
+    v = await views(ctx, t)
+    const other = target === 'claude' ? 'codex' : 'claude'
+    const recognized = target === 'claude' ? claudeHasSkill(v, SKILL.runtimeNames.claude) : codexSkillCheck(v, SKILL.runtimeNames.codex, tp.agents).ok
+    const otherAbsent = other === 'claude' ? v.claude.ok && !claudeHasSkill(v, SKILL.runtimeNames.claude) : v.codex.ok && !codexListsSkill(v, SKILL.runtimeNames.codex)
+    rep.check(sec, `skill: --target ${target} enables and deploys only that tool`,
+      deepEqual(te?.enabledFor, { [target]: true }) && recognized && otherAbsent &&
+        isSymlinkTo(tp[target], tp.agents) && !exists(tp[other]), JSON.stringify(te?.enabledFor))
+  }
 
   // Partial failure: a user's real directory where the symlink would go.
   const p = newRoots(ctx, 'skill-partial')
-  const pp = skillPaths(p, slug)
+  const pp = skillPaths(p, slug, SKILL.runtimeNames)
   mkdirSync(pp.claude, { recursive: true })
   writeFileSync(join(pp.claude, 'SKILL.md'), '---\nname: users-own\ndescription: not Agent Store\n---\nmine\n')
   const userBefore = sha256File(join(pp.claude, 'SKILL.md'))
@@ -183,8 +192,8 @@ export async function caseSkillLifecycle(ctx: Ctx): Promise<void> {
   rep.check(sec, 'skill: install over a user directory exits non-zero', failed(res), excerpt(res))
   const pe = registryEntry(p, slug)
   v = await views(ctx, p)
-  rep.check(sec, 'skill: partial failure leaves registry truthful (claude:false, codex:true)',
-    pe?.enabledFor['claude'] === false && pe?.enabledFor['codex'] === true, JSON.stringify(pe?.enabledFor))
+  rep.check(sec, 'skill: partial failure records only the successful codex deployment',
+    deepEqual(pe?.enabledFor, { codex: true }), JSON.stringify(pe?.enabledFor))
   rep.check(sec, 'skill: partial failure — codex still recognizes the skill', codexSkillCheck(v, SKILL.runtimeNames.codex, pp.agents).ok)
   rep.check(sec, "skill: partial failure — the user's directory is untouched",
     !isSymlinkTo(pp.claude, pp.agents) && sha256File(join(pp.claude, 'SKILL.md')) === userBefore)
@@ -372,8 +381,13 @@ export async function caseMcpEnv(ctx: Ctx): Promise<void> {
 
   let res = await as(ctx, r, ['install', slug])
   const out = `${res.stdout}\n${res.stderr}`
-  rep.check(sec, 'g10: install without the required config exits non-zero', failed(res), excerpt(res))
-  rep.check(sec, 'g10: the error points at `as config`', /\bas config\b|aas config/.test(out))
+  rep.check(sec, 'g10: install without config succeeds as installed but disabled',
+    ok(res) && registryEntry(r, slug)?.category === 'mcp' && deepEqual(registryEntry(r, slug)?.enabledFor, {}), excerpt(res))
+  for (const target of ['claude', 'codex'] as const) {
+    const refused = await as(ctx, r, ['enable', slug, '--for', target])
+    rep.check(sec, `g10: explicit enable ${target} without config is rejected`, failed(refused), excerpt(refused))
+  }
+  rep.check(sec, 'g10: the next step points at `as config`', /\bas config\b|aas config/.test(out))
   rep.check(sec, 'g10: nothing written to either tool before config',
     !(slug in claudeMcpServers(r)) && !(slug in codexMcpServers(r)))
 
@@ -427,7 +441,7 @@ export async function caseFailurePaths(ctx: Ctx): Promise<void> {
   const u = newRoots(ctx, 'failure-store')
   res = await as(ctx, u, ['install', SKILL.slug], { storeUrl: 'http://127.0.0.1:9' })
   rep.check(sec, 'failure: unreachable store → non-zero', failed(res), excerpt(res))
-  rep.check(sec, 'failure: unreachable store leaves no trace', !exists(skillPaths(u, SKILL.slug).agents) && !registryEntry(u, SKILL.slug))
+  rep.check(sec, 'failure: unreachable store leaves no trace', !exists(skillPaths(u, SKILL.slug, SKILL.runtimeNames).agents) && !registryEntry(u, SKILL.slug))
 
   // A tool binary that hangs: the bound must fire and the step must report FAIL.
   const stub = join(ctx.base, 'hanging-bin')

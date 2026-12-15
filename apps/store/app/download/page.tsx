@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import Link from 'next/link'
 import { ArrowUpRight, Download } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
+import { pageMetadata } from '@/lib/seo'
 import { CopyButton } from '@/components/marketing/CopyButton'
 import { desktopOsFromUserAgent } from '@/lib/desktop-os'
 import { getLatestRelease, RELEASES_PAGE } from '@/lib/latest-release'
@@ -12,7 +13,7 @@ const XATTR = 'xattr -cr "/Applications/Agent Store.app"'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('site.download')
-  return { title: t('metaTitle'), description: t('metaDescription') }
+  return pageMetadata({ path: '/download', title: t('metaTitle'), description: t('metaDescription') })
 }
 
 export default async function DownloadPage() {

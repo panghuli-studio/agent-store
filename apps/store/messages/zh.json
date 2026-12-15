@@ -1,5 +1,7 @@
 {
   "store": {
+    "metaTitle": "商店",
+    "metaDescription": "浏览技能、MCP 服务和模型供应商，按安装量、星标和更新时间排序，点一下装进 Claude Code 或 Codex。",
     "nav": {
       "store": "商店",
       "client": "客户端",

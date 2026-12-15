@@ -8,6 +8,7 @@ import { idFromSegments, KINDS, resourceHref } from '@/lib/resource'
 import { ItemDetail, TITLE_CLASS } from '@/components/ItemDetail'
 import { ItemReadme, ItemReadmeFallback } from '@/components/ItemReadme'
 import type { ResourceKind } from '@as/types'
+import { pageMetadata } from '@/lib/seo'
 
 interface ResourcePageProps {
   params: Promise<{ category: string; id: string[] }>
@@ -26,12 +27,12 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   const resource = legacy ? null : await getResource(id).catch(() => null)
   if (!resource) return { title: t('detail.notFound') }
   const desc = (resource.description ?? '').slice(0, 160)
-  return {
+  return pageMetadata({
+    path: resourceHref(resource),
     title: `${resource.name} — ${t(`category.${resource.kind}`)}`,
     description: desc,
-    alternates: { canonical: resourceHref(resource) },
-    openGraph: { type: 'article', title: resource.name, description: desc },
-  }
+    type: 'article',
+  })
 }
 
 export default async function ResourcePage({ params }: ResourcePageProps) {

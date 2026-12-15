@@ -1,6 +1,6 @@
 // Backup to a Git repository the user owns, and sync between devices (issue #112).
 // docs/backup-sync.md describes the behavior; the merge itself is merge.ts.
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'fs/promises'
+import { copyFile, lstat, mkdir, mkdtemp, rm, writeFile } from 'fs/promises'
 import { hostname, tmpdir } from 'os'
 import { join } from 'path'
 import lockfile from 'proper-lockfile'
@@ -8,9 +8,10 @@ import type {
   BackupAppliedChange, BackupConflict, BackupConflictChoice, BackupConnectOptions, BackupConnectResult,
   BackupFailure, BackupHistoryEntry, BackupItemRef, BackupMissingSecret, BackupResolveResult, BackupRestoreResult,
   BackupSnapshot, BackupStatus, BackupSyncResult, Engine, GitHubConnectOptions, GitHubDeviceCode, GitHubSignInPoll, Paths,
+  BackupDisconnectOptions, BackupDisconnectResult, GitHubDeleteSignInPoll,
 } from '@as/types'
 import type { Catalog } from '../catalog'
-import { assertSafeSlug } from '../paths'
+import { assertSafeSlug, itemDir } from '../paths'
 import { findEntry, readRegistry } from '../registry/index'
 import { applyItem, installCopy, type ApplyContext, type ApplyOutcome } from './apply'
 import { DEFAULT_MAX_ITEM_BYTES, exportLocal, type ExportResult, type WantedTarget } from './export'
@@ -21,8 +22,9 @@ import { decide, type Decision } from './merge'
 import { BackupRepo, type Author, type ItemIds } from './repo'
 import { BackupSecretError, scanTree, type SecretFinding } from './secrets'
 import {
-  backupDir, deleteGitHubSignIn, gitDirOf, lockPath, lockTarget, readConnection, readCredentials, readGitHubSignIn, readState,
-  writeConnection, writeCredentials, writeGitHubSignIn, writeState, type BlockedTarget, type Connection, type SyncState,
+  backupDir, deleteGitHubDeleteSignIn, deleteGitHubSignIn, gitDirOf, lockPath, lockTarget, readConnection, readCredentials,
+  readGitHubDeleteSignIn, readGitHubSignIn, readState, writeConnection, writeCredentials, writeGitHubDeleteSignIn, writeGitHubSignIn,
+  writeState, type BlockedTarget, type Connection, type SyncState,
 } from './state'
 
 const SNAPSHOT_PREFIX = 'refs/agent-store/snapshots/'
@@ -54,6 +56,14 @@ export class BackupRemoteRefusedError extends Error {
   }
 }
 
+export class BackupRollbackError extends Error {
+  readonly reason = 'rollback-failed'
+  constructor() {
+    super('First-launch restore failed and could not be completely undone; keep the backup connection and inspect the library before retrying')
+    this.name = 'BackupRollbackError'
+  }
+}
+
 export class BackupBusyError extends Error {
   readonly reason = 'busy'
   constructor() {
@@ -66,6 +76,17 @@ export class BackupNotFoundError extends Error {
   constructor(message: string, readonly reason: 'no-conflict' | 'no-snapshot' | 'ambiguous') {
     super(message)
     this.name = 'BackupNotFoundError'
+  }
+}
+
+/**
+ * disconnectBackup refused before doing anything (`not-github`, `confirm-mismatch`), or a GitHub step
+ * failed (`delete-failed`, `revoke-failed`). In every case nothing on this device was removed.
+ */
+export class BackupDisconnectError extends Error {
+  constructor(message: string, readonly reason: 'not-github' | 'confirm-mismatch' | 'delete-failed' | 'revoke-failed') {
+    super(message)
+    this.name = 'BackupDisconnectError'
   }
 }
 
@@ -298,9 +319,12 @@ export class BackupService {
     return head
   }
 
-  private async sync(mode: 'now' | 'pull'): Promise<BackupSyncResult> {
+  private async sync(mode: 'now' | 'pull', firstRun = false): Promise<BackupSyncResult> {
     return this.locked(async () => {
       const s = await this.session()
+      if (firstRun && (await readRegistry(this.aasHome)).installed.length) {
+        throw new Error('First-launch restore requires an empty library')
+      }
       return withTemp(async scratch => {
         const local = await this.exportTree(s, await subdir(scratch, 'local'))
         const snapshot = await this.snapshot(s, local.tree, mode === 'now' ? 'Before backing up' : 'Before pulling')
@@ -368,48 +392,88 @@ export class BackupService {
           const retry = localIsBase.has(d.key) && !same(l, r)
           return content || state || retry ? [{ key: d.key, parts: { content: content || (retry && !d.keepLocalContent), state: state || retry } }] : []
         })
-        const { applied, outcomes, errors } = await this.applyAll(targetDir, toApply)
-        const appliedKeys = new Set(toApply.map(t => t.key))
-        const blocked = [
-          ...s.state.blocked.filter(b => !appliedKeys.has(b.key)),
-          ...[...outcomes.values()].flatMap(o => o.blocked),
-        ]
-        s.state.blocked = blocked
-        const differ = await this.stillDifferent(s, scratch, targetItems,
-          toApply.filter(t => !errors.has(t.key) && !outcomes.get(t.key)?.notRestorable).map(t => ({ key: t.key, ...t.parts })))
+        const freshDirs: string[] = []
+        if (firstRun) {
+          for (const t of toApply) {
+            const { category, slug } = parseKey(t.key)
+            const dir = itemDir(this.aasHome, category, slug)
+            try {
+              await lstat(dir)
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+              freshDirs.push(dir)
+              continue
+            }
+            throw new Error('First-launch restore found an existing item directory; use Backup & sync after moving or importing it')
+          }
+        }
+        try {
+          const { applied, outcomes, errors } = await this.applyAll(targetDir, toApply)
+          const appliedKeys = new Set(toApply.map(t => t.key))
+          const blocked = [
+            ...s.state.blocked.filter(b => !appliedKeys.has(b.key)),
+            ...[...outcomes.values()].flatMap(o => o.blocked),
+          ]
+          s.state.blocked = blocked
+          const differ = await this.stillDifferent(s, scratch, targetItems,
+            toApply.filter(t => !errors.has(t.key) && !outcomes.get(t.key)?.notRestorable).map(t => ({ key: t.key, ...t.parts })))
 
-        const now = new Date().toISOString()
-        const oldConflicts = new Map(s.state.conflicts.map(c => [c.key, c]))
-        const conflicts: BackupConflict[] = []
-        for (const d of decisions) {
-          if (!d.conflict) continue
-          const old = oldConflicts.get(d.key)
-          const remoteDevice = remoteCommit ? await s.repo.lastAuthor(remoteCommit, itemPath(d.key)) : undefined
-          conflicts.push({ ...ref(d.key), reason: d.conflict.reason, parts: d.conflict.parts, ...(remoteDevice ? { remoteDevice } : {}), detectedAt: old?.detectedAt ?? now })
-        }
-        const failed: BackupFailure[] = [
-          ...s.state.failed.filter(f => !appliedKeys.has(f.key) && !same(localItems.get(f.key), remoteItems.get(f.key))),
-          ...[...errors].map(([key, message]) => ({ ...ref(key), message, at: now })),
-          ...[...differ].map(key => ({ ...ref(key), message: 'after applying the backup, this machine still differs from it', at: now })),
-        ]
-        const restorable = [...s.state.notRestorable.filter(n => !appliedKeys.has(n.key)), ...toApply.filter(t => outcomes.get(t.key)?.notRestorable).map(t => ref(t.key))]
-          .filter(n => targetItems.has(n.key) && !localItems.has(n.key))
-        const state: SyncState = {
-          ...(synced ? { lastSync: { commit: synced, at: now } } : s.state.lastSync ? { lastSync: s.state.lastSync } : {}),
-          conflicts, blocked, failed, notRestorable: restorable,
-        }
-        await writeState(this.aasHome, state)
-        return {
-          pushed,
-          uploaded: uploaded.map(u => ref(u.key)),
-          applied,
-          snapshot,
-          conflicts,
-          missingSecrets: missingSecrets(blocked),
-          failed: failures(state),
-          localOnly: local.result.localOnly,
-          notRestorable: restorable,
-          excludedFiles: local.result.excludedFiles,
+          const now = new Date().toISOString()
+          const oldConflicts = new Map(s.state.conflicts.map(c => [c.key, c]))
+          const conflicts: BackupConflict[] = []
+          for (const d of decisions) {
+            if (!d.conflict) continue
+            const old = oldConflicts.get(d.key)
+            const remoteDevice = remoteCommit ? await s.repo.lastAuthor(remoteCommit, itemPath(d.key)) : undefined
+            conflicts.push({ ...ref(d.key), reason: d.conflict.reason, parts: d.conflict.parts, ...(remoteDevice ? { remoteDevice } : {}), detectedAt: old?.detectedAt ?? now })
+          }
+          const failed: BackupFailure[] = [
+            ...s.state.failed.filter(f => !appliedKeys.has(f.key) && !same(localItems.get(f.key), remoteItems.get(f.key))),
+            ...[...errors].map(([key, message]) => ({ ...ref(key), message, at: now })),
+            ...[...differ].map(key => ({ ...ref(key), message: 'after applying the backup, this machine still differs from it', at: now })),
+          ]
+          const restorable = [...s.state.notRestorable.filter(n => !appliedKeys.has(n.key)), ...toApply.filter(t => outcomes.get(t.key)?.notRestorable).map(t => ref(t.key))]
+            .filter(n => targetItems.has(n.key) && !localItems.has(n.key))
+          const state: SyncState = {
+            ...(synced ? { lastSync: { commit: synced, at: now } } : s.state.lastSync ? { lastSync: s.state.lastSync } : {}),
+            conflicts, blocked, failed, notRestorable: restorable,
+          }
+          if (firstRun && (failures(state).length || conflicts.length || restorable.length)) {
+            throw new Error('The backup could not be fully restored; the first-launch restore was cancelled')
+          }
+          await writeState(this.aasHome, state)
+          return {
+            pushed,
+            uploaded: uploaded.map(u => ref(u.key)),
+            applied,
+            snapshot,
+            conflicts,
+            missingSecrets: missingSecrets(blocked),
+            failed: failures(state),
+            localOnly: local.result.localOnly,
+            notRestorable: restorable,
+            excludedFiles: local.result.excludedFiles,
+          }
+        } catch (error) {
+          if (firstRun) {
+            // Undo every attempted item, including the one whose install/enable failed.
+            // Uninstall uses the engine's ownership rules to restore existing agent entries.
+            try {
+              const registered = (await readRegistry(this.aasHome)).installed
+              const rollback = await this.applyAll(local.dir, toApply.filter(t => {
+                const { category, slug } = parseKey(t.key)
+                return registered.some(i => i.category === category && i.slug === slug)
+              }).map(t => ({ key: t.key, parts: { content: true, state: true } })).reverse())
+              if (rollback.errors.size) throw new BackupRollbackError()
+              // An install hook can fail before registering its item. These paths
+              // were absent before the attempt, so no preexisting data is removed.
+              for (const dir of freshDirs) await rm(dir, { recursive: true, force: true })
+              await writeState(this.aasHome, { conflicts: [], blocked: [], failed: [], notRestorable: [] })
+            } catch {
+              throw new BackupRollbackError()
+            }
+          }
+          throw error
         }
       })
     })
@@ -419,8 +483,8 @@ export class BackupService {
     return this.sync('now')
   }
 
-  pull(): Promise<BackupSyncResult> {
-    return this.sync('pull')
+  pull(options?: { firstRun?: boolean }): Promise<BackupSyncResult> {
+    return this.sync('pull', options?.firstRun === true)
   }
 
   async connect(options: BackupConnectOptions): Promise<BackupConnectResult> {
@@ -444,7 +508,7 @@ export class BackupService {
 
   /** Starts over in ~/.agent-store/backup/ and connects it to `remote`; on failure nothing is left there. */
   private async attach(
-    remote: string, credentials: GitCredentials | undefined, options: { branch?: string; device?: string; github?: { login: string } },
+    remote: string, credentials: GitCredentials | undefined, options: { branch?: string; device?: string; github?: { login: string; repo: string } },
   ): Promise<BackupConnectResult> {
     const defaultBranch = await BackupRepo.remoteDefaultBranch(remote, credentials)
     const branch = options.branch?.trim() || defaultBranch || 'main'
@@ -509,7 +573,7 @@ export class BackupService {
       }
       const credentials: GitCredentials = { username: signIn.login, password: signIn.token }
       try {
-        return await this.attach(this.github.remoteOf(fullName), credentials, { device: options.device, github: { login: signIn.login } })
+        return await this.attach(this.github.remoteOf(fullName), credentials, { device: options.device, github: { login: signIn.login, repo: fullName } })
       } catch (e) {
         // The sign-in stays usable for another try without approving again.
         await writeGitHubSignIn(this.aasHome, signIn)
@@ -520,8 +584,59 @@ export class BackupService {
 
   async cancelGitHubSignIn(): Promise<void> {
     await this.locked(async () => {
-      if (!(await readConnection(this.aasHome))) await deleteGitHubSignIn(this.aasHome)
+      if (!(await readConnection(this.aasHome))) return deleteGitHubSignIn(this.aasHome)
+      const pending = await readGitHubDeleteSignIn(this.aasHome)
+      if (!pending) return
+      await deleteGitHubDeleteSignIn(this.aasHome)
+      // A token that may delete repositories is not left valid on GitHub once nobody holds it.
+      await this.github.revoke([pending.token]).catch(() => undefined)
     })
+  }
+
+  private githubRepo(conn: Connection): { repo?: string } {
+    const repo = conn.github?.repo ?? this.github.repoOf(conn.remote)
+    return repo ? { repo } : {}
+  }
+
+  /** The GitHub side of the connection; revoking and deleting are refused without it. */
+  private githubOf(conn: Connection, what: string): { login: string; repo: string } {
+    const repo = conn.github ? conn.github.repo ?? this.github.repoOf(conn.remote) : undefined
+    if (!conn.github || !repo) {
+      throw new BackupDisconnectError(`This device is connected to ${conn.remote} by its Git URL, not by signing in with GitHub, so Agent Store holds no GitHub authorization to ${what}; do it on the Git host, or disconnect this device only`, 'not-github')
+    }
+    return { login: conn.github.login, repo }
+  }
+
+  async startGitHubDeleteSignIn(): Promise<GitHubDeviceCode> {
+    await this.locked(async () => {
+      const conn = await readConnection(this.aasHome)
+      if (!conn) throw new BackupNotConnectedError()
+      this.githubOf(conn, 'delete the repository with')
+      await deleteGitHubDeleteSignIn(this.aasHome)
+    })
+    return this.github.startDeviceFlow('delete')
+  }
+
+  async pollGitHubDeleteSignIn(deviceCode: string): Promise<GitHubDeleteSignInPoll> {
+    const poll = await this.github.pollToken(deviceCode, 'delete')
+    if (poll.status !== 'approved') return poll
+    const keep = async () => this.locked(async () => {
+      const conn = await readConnection(this.aasHome)
+      if (!conn) throw new BackupNotConnectedError()
+      const gh = this.githubOf(conn, 'delete the repository with')
+      const login = await this.github.login(poll.token)
+      if (login.toLowerCase() !== gh.login.toLowerCase()) {
+        throw new BackupGitHubError(`GitHub approved the sign-in as ${login}, but this backup is connected as ${gh.login}; sign in as ${gh.login} to delete ${gh.repo}`, 'github-signin-needed')
+      }
+      await writeGitHubDeleteSignIn(this.aasHome, { token: poll.token, login, approvedAt: new Date().toISOString() })
+      return { status: 'approved' as const, login, repo: gh.repo }
+    })
+    try {
+      return await keep()
+    } catch (e) {
+      await this.github.revoke([poll.token]).catch(() => undefined)
+      throw e
+    }
   }
 
   private async statusOf(options: { fetch?: boolean }): Promise<BackupStatus> {
@@ -540,7 +655,7 @@ export class BackupService {
       device: conn.device,
       connectedAt: conn.connectedAt,
       hasCredentials: !!s.credentials,
-      ...(conn.github ? { github: conn.github } : {}),
+      ...(conn.github ? { github: { login: conn.github.login, ...this.githubRepo(conn) } } : {}),
       ...(s.state.lastSync ? { lastSync: s.state.lastSync } : {}),
       conflicts: s.state.conflicts,
       missingSecrets: missingSecrets(s.state.blocked),
@@ -685,9 +800,56 @@ export class BackupService {
     })
   }
 
-  async disconnect(): Promise<void> {
-    await this.locked(async () => {
+  /**
+   * Each level does the ones before it, the GitHub steps first: deleting the repository, then revoking,
+   * then removing ~/.agent-store/backup/. A GitHub step that fails throws before anything here is removed.
+   */
+  async disconnect(options: BackupDisconnectOptions = {}): Promise<BackupDisconnectResult> {
+    const level = options.level ?? 'device'
+    return this.locked(async () => {
+      const conn = await readConnection(this.aasHome)
+      if (!conn) {
+        if (level !== 'device') throw new BackupNotConnectedError()
+        await rm(backupDir(this.aasHome), { recursive: true, force: true })
+        return { level }
+      }
+      const result: BackupDisconnectResult = { level, remote: conn.remote, ...(conn.github ? this.githubRepo(conn) : {}) }
+      if (level !== 'device') {
+        const gh = this.githubOf(conn, level === 'delete' ? 'delete the repository with' : 'revoke')
+        const authorizations = this.github.authorizationsUrl()
+        if (authorizations) result.authorizationsUrl = authorizations
+        const tokens: string[] = []
+        const credentials = await readCredentials(this.aasHome)
+        if (credentials?.password) tokens.push(credentials.password)
+
+        if (level === 'delete') {
+          if ((options.confirm ?? '').trim().toLowerCase() !== gh.repo.toLowerCase()) {
+            throw new BackupDisconnectError(`Type the repository name, ${gh.repo}, to delete it; nothing was changed`, 'confirm-mismatch')
+          }
+          const signIn = await readGitHubDeleteSignIn(this.aasHome)
+          if (!signIn || !(Date.now() - Date.parse(signIn.approvedAt) <= SIGN_IN_TTL_MS)) {
+            await deleteGitHubDeleteSignIn(this.aasHome)
+            if (signIn) await this.github.revoke([signIn.token]).catch(() => undefined)
+            throw new BackupGitHubError(`Deleting ${gh.repo} needs a GitHub sign-in with the delete_repo scope, and none is waiting or it is too old; sign in again. Nothing was changed`, 'github-signin-needed')
+          }
+          try {
+            result.repoDeleted = await this.github.deleteRepo(signIn.token, gh.repo)
+          } catch (e) {
+            throw new BackupDisconnectError(`Deleting the repository ${gh.repo} on GitHub failed: ${(e as Error).message}. Nothing was deleted and nothing on this device was changed`, 'delete-failed')
+          }
+          tokens.push(signIn.token)
+        }
+
+        try {
+          await this.github.revoke(tokens)
+        } catch (e) {
+          const before = result.repoDeleted ? `The repository ${gh.repo} was ${result.repoDeleted === 'gone' ? 'already gone' : 'deleted'}, but revoking` : 'Revoking'
+          throw new BackupDisconnectError(`${before} the GitHub authorization failed: ${(e as Error).message}. Nothing on this device was changed; try again to finish`, 'revoke-failed')
+        }
+        result.revoked = true
+      }
       await rm(backupDir(this.aasHome), { recursive: true, force: true })
+      return result
     })
   }
 }

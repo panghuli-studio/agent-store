@@ -51,3 +51,5 @@ test/*.pem
 
 # Apple / provider secrets (never commit)
 .secrets/
+
+.worktrees/

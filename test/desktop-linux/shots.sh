@@ -6,7 +6,7 @@
 # install dialog and libraries (#164), the welcome, usage and settings pages (#165), projects (#166), the
 # loopback endpoint the web store asks (#181), the relay controls, connection test, provider order and
 # usage breakdown (#192), backup and sync (#112) with GitHub sign-in (#231), the desktop sign-in with favorites (#195) and the
-# first-run import (#193). Each step is driven by an
+# first-run import (#193) and skills hosted only on ClawHub or SkillHub (#156). Each step is driven by an
 # agent-store:// link, the keyboard, or aas itself, and checked on disk.
 # Writes /out/NN-*.png, /out/result.txt and /out/cli.txt; exits non-zero if a
 # check fails.
@@ -20,6 +20,8 @@ NPM_MCP_ID=mcp-registry:io.github.upstash/context7
 BEARER_MCP_ID=mcp-registry:ai.admux/admux
 SSE_MCP_ID=mcp-registry:io.github.humanjesse/textarttools-mcp
 PROVIDER_ID=builtin:openrouter
+CLAWHUB_SKILL_ID=clawhub:adarshdigievo/python
+SKILLHUB_SKILL_ID=skillhub:tencent-adm/ima-skills
 mkdir -p "$OUT"
 : > "$OUT/result.txt"
 : > "$OUT/cli.txt"
@@ -45,10 +47,17 @@ cli() { echo "\$ aas $*" >>"$OUT/cli.txt"; "$SIDECAR" "$@" >>"$OUT/cli.txt" 2>&1
 failed=0
 check() { if eval "$2"; then log "ok: $1"; else log "FAIL: $1"; failed=1; fi; }
 links_to() { [ -L "$1" ] && [ "$(readlink "$1")" = "$2" ]; }
+# Prints the library slug of hosted skill $1 when its copy matches the listing (hosted-check.py).
+hosted_slug() { python3 -I /work/test/desktop-linux/hosted-check.py "${AS_STORE_URL:-https://agent-store.tail1eafd1.ts.net}" "$1" "$LIB" "$HOME" 2>>"$OUT/result.txt"; }
 
 export DISPLAY=:99
 # No GPU in the container: without these WebKitGTK paints a black window.
 export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+# ASCII screenshot automation deliberately disables WebKit compositing above.
+# X11 XIM can leave stale native frames in that mode even under GNOME (#239).
+# Keep simple test-only; ime-probe.yml exercises real IBus GTK/XIM and default rendering.
+# Finding and limits: docs/linux-ime.md (measurements in #239).
+export GTK_IM_MODULE=gtk-im-context-simple
 Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
 sleep 2
 eval "$(dbus-launch --sh-syntax)"
@@ -156,11 +165,40 @@ sleep 15
 shot 05-skill-detail-codex-off
 stop_app
 
+# 4b. Skills hosted only on ClawHub or SkillHub (#156). The desktop preview names the site
+#     and the SHA-256 check; the copy is checked file by file against the listing. SkillHub
+#     goes through aas, after its preview. Both are uninstalled again so later steps see
+#     the same library as before.
+install_link "$CLAWHUB_SKILL_ID"
+shot 05b-clawhub-skill-confirm
+confirm 25
+shot 05c-clawhub-skill-install-done
+open_result
+shot 05d-clawhub-skill-library-detail
+stop_app
+CLAWHUB_SLUG=$(hosted_slug "$CLAWHUB_SKILL_ID")
+check "the desktop installed the ClawHub skill: every file has the listed SHA-256, both agents link to it" '[ -n "$CLAWHUB_SLUG" ]'
+install_link "$SKILLHUB_SKILL_ID"
+shot 05e-skillhub-skill-confirm
+# Activate the focused Cancel button; Escape also dismisses the Discover pane.
+xdotool key Return
+sleep 6
+shot 05f-skillhub-discover-detail
+stop_app
+cli search ima-skills
+cli info "$SKILLHUB_SKILL_ID"
+cli install "$SKILLHUB_SKILL_ID"
+SKILLHUB_SLUG=$(hosted_slug "$SKILLHUB_SKILL_ID")
+check "aas installed the SkillHub skill: every file has the listed SHA-256, both agents link to it" '[ -n "$SKILLHUB_SLUG" ]'
+check "aas info names the SkillHub listing" 'grep -q "skillhub.cn/skills/" "$OUT/cli.txt"'
+for s in "$CLAWHUB_SLUG" "$SKILLHUB_SLUG"; do [ -n "$s" ] && cli uninstall "$s"; done
+check "the hosted skills were uninstalled again" '[ -n "$CLAWHUB_SLUG" ] && [ -n "$SKILLHUB_SLUG" ] && [ ! -e "$LIB/$CLAWHUB_SLUG" ] && [ ! -e "$LIB/$SKILLHUB_SLUG" ]'
+
 # 5. MCP from an npm package: the preview names the npx launch.
 install_link "$NPM_MCP_ID"
 shot 06-mcp-npm-confirm
-# Cancel leaves the entry selected on Discover behind the dialog.
-xdotool key Escape
+# Activate the focused Cancel button to keep the Discover detail visible.
+xdotool key Return
 sleep 6
 shot 06b-discover-detail
 install_link "$NPM_MCP_ID"
@@ -548,6 +586,79 @@ HOME=$HOME_C timeout 120 "$SIDECAR" backup connect --github --device cli-c </dev
 echo >>"$OUT/cli.txt"
 check "aas backup connect --github without a terminal connected to the backup found on the account" 'grep -q cli-c "$HOME_C/.agent-store/backup/connection.json" && grep -q "Found the backup an earlier device made" "$OUT/cli.txt"'
 check "the GitHub token is in no log, no CLI output and no sidecar command line" '! grep -qs "$GH_TOKEN" "$OUT"/app-*.log "$OUT/cli.txt" "$ARGV_LOG" "$OUT/fake-github.log"'
+revoked() { curl -s "http://127.0.0.1:$GH_PORT/control/revoked" | python3 -c 'import json,sys; print(json.load(sys.stdin)["revoked"].count(sys.argv[1]))' "$1"; }
+echo "\$ (cli-c) aas backup disconnect --revoke --yes" >>"$OUT/cli.txt"
+HOME=$HOME_C "$SIDECAR" backup disconnect --revoke --yes </dev/null >>"$OUT/cli.txt" 2>&1
+echo >>"$OUT/cli.txt"
+check "aas backup disconnect --revoke revoked the token, removed the local folder and kept the repository" '[ "$(revoked repo)" = 1 ] && [ ! -e "$HOME_C/.agent-store/backup" ] && grep -q "Revoked this device" "$OUT/cli.txt" && [ -d "$GH_REPO" ]'
+# 13b. Disconnecting a GitHub backup (#233), in Chinese and English: the three levels, each
+#      explained in the dialog before it runs, then deleting the remote repository (the name typed,
+#      a second device code for delete_repo) and the result. Before it, aas backup disconnect
+#      --revoke for the CLI device, which leaves the repository. The checks confirm the repository
+#      is gone only after the deletion sign-in, both of this device's tokens were revoked and the
+#      local backup folder was removed.
+# A disk assertion can pass even when the screenshot captured an older frame (or a blank
+# WebKit repaint). Observe the native pixels before accepting the code/result screenshots.
+disconnect_shot() {
+  local name=$1 expected=$2 deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    shot "$name"
+    tesseract "$OUT/$name.png" stdout -l eng+chi_sim 2>/dev/null | tr -d '[:space:]' >"$OUT/$name.txt"
+    local text="$OUT/$name.txt"
+    if [ -n "${3:-}" ]; then
+      text="$OUT/$name-title.txt"
+      bash /work/test/desktop-linux/disconnect-title.sh "$OUT/$name.png" "$3" >"$text"
+    fi
+    if grep -Eq "$expected" "$text"; then return 0; fi
+    sleep 1
+  done
+  log "FAIL: $name never displayed $expected"
+  failed=1
+  return 1
+}
+for lang in zh en; do
+  if [ "$lang" = zh ]; then LOC=(zh_CN.UTF-8 zh_CN:zh); else LOC=(en_US.UTF-8 en_US:en); fi
+  gh_mode auto
+  cli backup connect --github --device desk-a
+  cli backup now
+  REVOKED_BEFORE=$(revoked repo),$(revoked repo,delete_repo)
+  GH_DISC_REPO=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["github"]["repo"])' "$CONN")
+  check "$lang: the GitHub connection records its repository" '[ -n "$GH_DISC_REPO" ] && [ -d "$GH_ROOT/$GH_DISC_REPO.git" ]'
+  gh_mode wait
+  launch_in "${LOC[@]}" "$lang"
+  # 断开…: panel, 拉取, 立即备份, the switch, 断开…; the dialog focuses 取消. Back one is the level.
+  backup_page 8
+  xdotool key Tab Tab Tab Tab Tab Return
+  sleep 2
+  shot "33h-$lang-backup-disconnect-device"
+  xdotool key shift+Tab Down
+  sleep 1
+  shot "33i-$lang-backup-disconnect-revoke"
+  xdotool key Down
+  sleep 1
+  xdotool key Tab
+  xdotool type --delay 40 "$GH_DISC_REPO"
+  # Copy the input selection back: a Tab sent before the radio's render completed must
+  # not silently turn this into a picture of an empty, disabled confirmation field.
+  xdotool key ctrl+a ctrl+c
+  TYPED_REPO=$(timeout 2 xclip -selection clipboard -o 2>/dev/null || true)
+  check "$lang: the focused confirmation input contains the repository name" '[ "$TYPED_REPO" = "$GH_DISC_REPO" ]'
+  disconnect_shot "33j-$lang-backup-disconnect-delete" 'me/agent-store-backup'
+  check "$lang: nothing is deleted before the deletion sign-in" '[ -d "$GH_ROOT/$GH_DISC_REPO.git" ] && [ -e "$CONN" ]'
+  # The typed name, then 取消, then 登录 GitHub 并删除.
+  xdotool key Tab Tab Return
+  disconnect_shot "33k-$lang-backup-disconnect-code" 'HQLC.RT4P'
+  check "$lang: still nothing deleted while the deletion sign-in waits" '[ -d "$GH_ROOT/$GH_DISC_REPO.git" ] && [ -e "$CONN" ]'
+  gh_mode approve
+  if [ "$lang" = zh ]; then DONE_TEXT='已断开'; else DONE_TEXT='Disconnected'; fi
+  disconnect_shot "33l-$lang-backup-disconnect-deleted" "$DONE_TEXT" "$lang"
+  xdotool key Escape
+  sleep 2
+  stop_app
+  check "$lang: the repository was deleted on GitHub and this device's backup folder removed" '[ ! -e "$GH_ROOT/$GH_DISC_REPO.git" ] && [ ! -e "$HOME/.agent-store/backup" ]'
+  check "$lang: the connection's token and the deletion token were both revoked" '[ "$(revoked repo),$(revoked repo,delete_repo)" = "$((${REVOKED_BEFORE%,*} + 1)),$((${REVOKED_BEFORE#*,} + 1))" ]'
+done
+check "the GitHub tokens are in no log, no CLI output and no sidecar command line after disconnecting" '! grep -qs "$GH_TOKEN" "$OUT"/app-*.log "$OUT/cli.txt" "$ARGV_LOG" "$OUT/fake-github.log"'
 kill "$GH_PID" 2>/dev/null
 unset AS_GITHUB_CLIENT_ID AS_GITHUB_URL AS_GITHUB_API_URL
 
@@ -774,7 +885,7 @@ cli doctor
 #     store's origins and the loopback host, and gone with the app. find-skills is installed
 #     by step 2; the other id is not.
 LOCAL_API=127.0.0.1:18781
-STORE_ORIGIN=https://agent-store-test.panghuli.tech
+STORE_ORIGIN=https://agent-store.tail1eafd1.ts.net
 MISSING_ID=github:nobody/nothing/none
 # Prints the status line, the CORS header (or "-") and the body, one per line.
 ask_local() {

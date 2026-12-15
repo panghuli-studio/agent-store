@@ -31,3 +31,10 @@ copied into the temp `CODEX_HOME` and deleted with it.
 `--real --preflight`, then `--real --backup --root <new dir>`, then
 `--real [--use] --root <same dir>` (restores automatically), and
 `--real --restore --root <same dir>` if anything was interrupted.
+
+Skills are installed into the private library (`~/.agent-store` by default),
+then deployed independently into Claude Code and Codex's own roots. Probe slugs
+and deployed runtime names are distinct; real-mode preflight reserves both.
+MCP install may succeed as installed-but-disabled when required values are
+missing, but explicit enable must fail without writing either tool's config.
+The isolated suite exercises these contracts and never uses a real home.

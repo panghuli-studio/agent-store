@@ -17,7 +17,7 @@ export const PROBE_REPO = 'agent-store-accept/as-probe'
 export const SKILL = {
   slug: 'as-probe-skill',
   /** Claude names a skill by its directory, Codex by its frontmatter `name` (§1.1-5). */
-  runtimeNames: { claude: 'as-probe-skill', codex: 'as-probe-codeword' },
+  runtimeNames: { claude: 'as-probe-codeword', codex: 'as-probe-codeword' },
   /** Only in references/token.md, so finding it proves the whole directory was installed. */
   token: 'AS_PROBE_SKILL_TOKEN_5b2e',
 }
@@ -33,7 +33,7 @@ export const MCP_ENV = {
 }
 export const MCP_BROKEN = { slug: 'as-probe-mcp-broken' }
 
-export const PROBE_NAMES = [SKILL.slug, MCP.slug, MCP_ENV.slug, MCP_BROKEN.slug]
+export const PROBE_NAMES = [...new Set([SKILL.slug, ...Object.values(SKILL.runtimeNames), MCP.slug, MCP_ENV.slug, MCP_BROKEN.slug])]
 
 export interface ProbeStore extends FixtureStore {
   /** Absolute path of the MCP server script each probe starts. */

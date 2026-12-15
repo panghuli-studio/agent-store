@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
+import { pageMetadata } from '@/lib/seo'
 import { CreditCard, Download, Search, Terminal, Waypoints } from 'lucide-react'
 import { ABOUT_SECTION, ARTICLES, type ArticleId, type DocSection } from '@/lib/docs'
 import { DocsHashRedirect } from '@/components/docs/DocsHashRedirect'
@@ -16,7 +17,7 @@ const KINDS = ['skill', 'mcp', 'provider'] as const
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('site.docs')
-  return { title: t('metaTitle'), description: t('metaDescription') }
+  return pageMetadata({ path: '/docs', title: t('metaTitle'), description: t('metaDescription') })
 }
 
 export default async function DocsPage() {

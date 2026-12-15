@@ -106,9 +106,9 @@ export function codexMcpTools(v: Views, server: string): string[] | undefined {
   return v.codex.ok ? v.codex.mcpServers.find(s => s.name === server)?.tools : undefined
 }
 
-export function skillPaths(r: Roots, slug: string) {
+export function skillPaths(r: Roots, slug: string, names: { claude: string; codex: string }) {
   const dirs = skillsDirs(r)
-  return { agents: join(dirs.agents, slug), claude: join(dirs.claude, slug), codex: join(dirs.codex, slug) }
+  return { agents: join(dirs.agents, slug), claude: join(dirs.claude, names.claude), codex: join(dirs.codex, names.codex) }
 }
 
 export function isSymlinkTo(path: string, target: string): boolean {

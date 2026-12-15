@@ -25,7 +25,7 @@ export function isolatedRoots(base: string, name: string): Roots {
     claudeConfigDir,
     claudeJson: join(claudeConfigDir, '.claude.json'),
     codexHome: join(root, 'codex'),
-    asHome: join(home, '.agents'),
+    asHome: join(home, '.agent-store'),
     cwd: join(root, 'cwd'),
   }
 }
@@ -41,7 +41,7 @@ export function realRoots(env: NodeJS.ProcessEnv, cwd: string): Roots {
     claudeConfigDir,
     claudeJson: join(claudeConfigDirEnv ?? home, '.claude.json'),
     codexHome: env['CODEX_HOME'] || join(home, '.codex'),
-    asHome: env['AS_HOME'] || join(home, '.agents'),
+    asHome: env['AS_HOME'] || join(home, '.agent-store'),
     cwd,
   }
 }
