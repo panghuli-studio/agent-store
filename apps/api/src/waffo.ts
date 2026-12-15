@@ -1,3 +1,4 @@
+import { BILLING_ENABLED } from './billing-availability'
 import { WaffoPancake } from '@waffo/pancake-ts'
 import { withTimeout } from './fetch-timeout'
 
@@ -30,6 +31,7 @@ const WAFFO_TIMEOUT_MS = 10_000
 
 /** Builds a Waffo client. Throws if the merchant id or private key is missing. */
 export function getWaffoClient(env?: WaffoEnv): WaffoPancake {
+  if (!BILLING_ENABLED) throw new Error('Billing is disabled pending merchant approval')
   const merchantId = pickEnv(env, 'WAFFO_MERCHANT_ID')
   const privateKey = resolvePrivateKey(env)
   if (!merchantId || !privateKey) {

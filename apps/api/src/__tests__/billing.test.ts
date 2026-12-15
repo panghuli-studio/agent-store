@@ -106,7 +106,7 @@ test('subscriptionRecordFromEvent builds an active record for a one-time (lifeti
 })
 
 test('subscriptionRecordFromEvent returns null for refunds', () => {
-  expect(subscriptionRecordFromEvent(makeEvent('refund.succeeded'))).toBeNull()
+  expect(subscriptionRecordFromEvent(makeEvent('refund.succeeded', { paymentId: 'PAY_1' }))).toBeNull()
 })
 
 test('planForSubscription grants the plan while active-ish, else free', () => {

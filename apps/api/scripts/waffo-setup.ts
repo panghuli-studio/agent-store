@@ -12,12 +12,13 @@ import { getWaffoClient } from '../src/waffo'
 
 const storeName = process.env['WAFFO_STORE_NAME'] ?? 'AgentStore'
 const webhookUrl = process.env['WAFFO_WEBHOOK_URL'] ?? 'https://agent-store-test-webhook.panghuli.tech/api/webhooks/waffo'
-const testMode = process.env['WAFFO_TEST'] !== 'false'
+if (process.env['WAFFO_TEST'] === 'false') throw new Error('Production billing is disabled pending merchant approval')
+const testMode = true
 const dryRun = process.argv.includes('--dry-run')
 const events = [
   'order.completed', 'subscription.activated', 'subscription.payment_succeeded',
   'subscription.canceling', 'subscription.uncanceled', 'subscription.updated',
-  'subscription.canceled', 'subscription.past_due',
+  'subscription.canceled', 'subscription.past_due', 'refund.succeeded', 'refund.failed',
 ]
 
 type Webhook = { id: string; channel: string; url: string; testMode: boolean; events: string[] }

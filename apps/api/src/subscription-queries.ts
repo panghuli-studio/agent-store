@@ -1,7 +1,8 @@
 import type { Plan } from '@as/types'
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { getDb, type Database, type DbEnv } from './db/client'
-import { processedWebhooks, subscriptions } from './db/schema'
+import { paymentRefunds, processedWebhooks, subscriptions } from './db/schema'
+import { fullyRefunded, type RefundRecord } from './refunds'
 import { planForSubscription, type SubscriptionRecord, type SubscriptionStatus } from './billing'
 
 /** Whether a webhook delivery id has already been processed (idempotent dedup). */
@@ -26,7 +27,8 @@ export async function recordWebhook(
   env: DbEnv | undefined,
   deliveryId: string,
   eventType: string,
-  record: SubscriptionRecord | null
+  record: SubscriptionRecord | null,
+  refund: RefundRecord | null = null
 ): Promise<void> {
   const db = getDb(env)
   // bun:sqlite is synchronous, so the callback must be too: drizzle commits as
@@ -35,7 +37,25 @@ export async function recordWebhook(
   // the store holds the lock.
   db.transaction(
     (tx) => {
+      if (refund) {
+        const existing = tx.select().from(subscriptions).where(eq(subscriptions.waffoOrderId, refund.orderId)).get()
+        if (existing && (existing.waffoStoreId !== refund.storeId || existing.mode !== refund.mode)) {
+          throw new Error('Refund order environment does not match')
+        }
+      }
       if (record) subscriptionUpsertQuery(tx, record).run()
+      if (refund) {
+        const { lifetime, ...values } = refund
+        tx.insert(paymentRefunds).values({ ...values, eventTimestamp: new Date(refund.eventTimestamp) }).onConflictDoNothing().run()
+        const rows = tx.select().from(paymentRefunds).where(and(
+          eq(paymentRefunds.storeId, refund.storeId), eq(paymentRefunds.mode, refund.mode),
+          eq(paymentRefunds.orderId, refund.orderId), eq(paymentRefunds.paymentId, refund.paymentId)
+        )).all()
+        if (lifetime && fullyRefunded(rows)) {
+          const newest = rows.reduce((latest, row) => row.eventTimestamp > latest ? row.eventTimestamp : latest, new Date(refund.eventTimestamp))
+          subscriptionUpsertQuery(tx, { ...lifetime, eventTimestamp: newest.toISOString() }).run()
+        }
+      }
       tx.insert(processedWebhooks).values({ deliveryId, eventType }).onConflictDoNothing().run()
     },
     { behavior: 'immediate' }

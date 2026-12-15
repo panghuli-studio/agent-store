@@ -1,3 +1,4 @@
+import { fullyRefunded, refundRecordFromEvent } from './refunds'
 import type { WebhookEvent, WebhookEventData } from '@waffo/pancake-ts'
 import type { MySubscription, Plan, SubscriptionPeriod, SubscriptionStatus } from '@as/types'
 
@@ -55,6 +56,8 @@ export function isActiveStatus(status: SubscriptionStatus): boolean {
 
 /** Builds a persistable subscription record from a verified webhook event, or null if the event doesn't affect subscription state. */
 export function subscriptionRecordFromEvent(event: WebhookEvent<WebhookEventData>): SubscriptionRecord | null {
+  const refund = refundRecordFromEvent(event)
+  if (refund) return refund.lifetime && fullyRefunded([refund]) ? refund.lifetime : null
   const status = statusForEventType(event.eventType)
   if (status === null) return null
   const data = event.data as WebhookEventData & { productName?: string }
