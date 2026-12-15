@@ -29,7 +29,7 @@ export function fullyRefunded(rows: Pick<RefundRecord, 'currency' | 'amount' | '
   if (!rows.length || rows.some((row) => row.amount === null || row.originalAmount === null)) return false
   const first = rows[0]!
   const expected = new Money(first.originalAmount!)
-  if (!expected.isPositive()) return false
+  if (!expected.gt(0)) return false
   if (rows.some((row) => row.currency !== first.currency || !new Money(row.originalAmount!).eq(expected))) {
     throw new Error('Refund payment amounts or currencies disagree')
   }
