@@ -131,3 +131,16 @@ test('only an active subscription can be canceled, and only a canceling one resu
   expect(canResume({ status: 'canceling' })).toBe(true)
   expect(canResume({ status: 'canceled' })).toBe(false)
 })
+
+
+test('a completed full lifetime refund revokes the purchased entitlement', () => {
+  const event = makeEvent('refund.succeeded')
+  Object.assign(event.data, {
+    orderStatus: 'completed', paymentId: 'PAY_1', refundStatus: 'succeeded',
+    refundedAmount: '129.00', originalChargedAmount: '129.00',
+    merchantProvidedBuyerIdentity: 'user-42',
+  })
+  const record = subscriptionRecordFromEvent(event)
+  expect(record?.status).toBe('canceled')
+  expect(record?.billingPeriod).toBe('lifetime')
+})
