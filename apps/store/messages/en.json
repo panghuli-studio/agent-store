@@ -1,22 +1,869 @@
 {
   "store": {
+    "metaTitle": "Store",
+    "metaDescription": "Browse skills, MCP servers and model providers, sort by installs, stars or last update, and install them into Claude Code or Codex in one click.",
     "nav": {
+      "store": "Store",
+      "client": "Desktop app",
+      "docs": "Docs",
+      "pricing": "Pricing",
+      "search": "Search",
+      "login": "Log in",
+      "download": "Download",
+      "downloadLong": "Download the desktop app",
+      "menu": "Menu",
+      "close": "Close",
+      "main": "Main",
+      "account": "Account menu",
+      "dashboard": "Dashboard",
+      "logout": "Log out",
+      "language": "Language",
+      "skip": "Skip to content",
+      "favorites": "Favorites"
+    },
+    "categories": {
+      "all": "All",
+      "provider": "Providers",
+      "skill": "Skills",
+      "mcp": "MCP"
+    },
+    "category": {
+      "provider": "Provider",
+      "skill": "Skill",
+      "mcp": "MCP"
+    },
+    "sort": {
+      "label": "Sort",
+      "default": "Recommended",
+      "installs": "Most installed",
+      "stars": "Most stars",
+      "updated": "Recently updated",
+      "name": "Name"
+    },
+    "search": {
+      "placeholder": "Search skills, MCP, providers",
+      "label": "Search",
+      "loading": "Searching",
+      "shortcut": "Press / to focus search"
+    },
+    "filters": {
+      "category": "Category",
+      "clear": "Clear filters",
+      "title": "Filter and sort",
+      "done": "Show results"
+    },
+    "list": {
+      "title": "Store",
+      "copied": "Copied",
+      "copyFailed": "Copy failed",
+      "copyLabel": "Copy the install command for {name}",
+      "copiedAnnounce": "Copied install command: {command}",
+      "copyFailedAnnounce": "Copy failed. Select the command and copy it by hand: {command}",
+      "emptyTitle": "Nothing matches",
+      "emptyBody": "Try another keyword or clear the filters.",
+      "copyCommand": "Copy command",
+      "noInstalls": "No install count",
+      "stars": "{count} GitHub stars",
+      "unknownAuthor": "Unknown author",
+      "loading": "Loading packages",
+      "countAll": "{count, plural, one {# package} other {# packages}}",
+      "countShown": "{count} shown",
+      "loadFailed": "More packages could not be loaded.",
+      "retry": "Retry",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "errorTitle": "The catalog is unreachable",
+      "errorBody": "Try again in a moment.",
+      "hero": "70,000+ skills and MCP servers. Find one, install it.",
+      "all": "All",
+      "results": "Results for “{q}”",
+      "installsUnit": "installs",
+      "starsUnit": "stars"
+    },
+    "tier": {
+      "official": "Official",
+      "verified": "Verified",
+      "community": "Community"
+    },
+    "detail": {
+      "breadcrumb": "Store",
+      "expand": "Open as full page",
+      "close": "Close details",
+      "runsTitle": "What gets installed",
+      "runCommand": "Command",
+      "runConnect": "Endpoint",
+      "providerNote": "Writes the endpoint at install time. You only add the API key.",
+      "specsTitle": "Details",
+      "version": "Version",
+      "compatible": "Works with",
+      "transport": "Transport",
+      "models": "Models",
+      "tags": "Tags",
+      "readme": "README",
+      "content": "Skill content",
+      "notFound": "Package not found",
+      "runNeeds": "You provide",
+      "runFiles": "Files from",
+      "runsNone": "No install method is listed. Check the repository.",
+      "localNote": "Built into the desktop app. Nothing to download and no key needed.",
+      "repository": "Repository",
+      "files": "Files",
+      "fileCount": "{count, plural, one {# file} other {# files}}",
+      "homepage": "Homepage",
+      "updated": "Updated",
+      "unavailable": "This package is no longer listed.",
+      "deprecated": "The publisher marked this server deprecated.",
+      "executable": "Executable",
+      "symlink": "Symlink",
+      "moreFiles": "and {count} more",
+      "upstream": "As listed upstream",
+      "by": "By",
+      "installsLabel": "Installs",
+      "starsLabel": "GitHub stars",
+      "upstreamDoc": "From upstream",
+      "filesTitle": "Files",
+      "breadcrumbLabel": "Breadcrumb"
+    },
+    "lang": {
+      "zh": "中文",
+      "en": "English"
+    },
+    "install": {
+      "action": "Install",
+      "label": "Install {name} in the desktop client",
+      "desktop": "Install in the desktop client",
+      "opening": "Opening…",
+      "opened": "Opened in the client",
+      "openedShort": "Opened",
+      "download": "Get the desktop client",
+      "phoneNote": "Run this command on your computer, or install with the desktop client.",
+      "noCommand": "The record has no package or remote this store can turn into a command. See the repository for setup.",
+      "noteSkill": "Install this skill in Claude Code or Codex.",
+      "noteMcp": "Adds the server to Claude Code. Replace the values in angle brackets with your own.",
+      "noteProvider": "Runs the Agent Store CLI.",
+      "note": "No desktop app yet? The command below works too.",
+      "commandTitle": "Install command",
+      "manage": "Manage",
+      "manageDesktop": "Manage in the desktop app",
+      "manageLabel": "Manage {name} in the desktop app",
+      "installedHere": "Installed",
+      "installedHereTitle": "The desktop app on this computer reports it installed",
+      "installedNote": "Installed on this computer. The button opens it in the desktop app."
+    },
+    "notice": {
+      "label": "Notification",
+      "missingTitle": "Desktop client not detected",
+      "missingBody": "The install command is copied. Run it in a terminal, or get the desktop client first.",
+      "copyFailedBody": "The install command could not be copied. Copy the line below by hand and run it in a terminal, or get the desktop client first.",
+      "download": "Get the desktop client",
+      "downloadAlt": "Go to the download page for the desktop client",
+      "close": "Dismiss",
+      "noCommandBody": "Open the package for its install command, or get the desktop client first."
+    },
+    "hot": {
+      "title": "Popular",
+      "note": "Ranked by installs",
+      "unit": "installs"
+    },
+    "sources": {
+      "skillCount": "8,391 skills",
+      "skillFrom": "From skill repositories on GitHub.",
+      "mcpCount": "61,815 MCP servers",
+      "mcpFrom": "From the official MCP Registry.",
+      "providerCount": "Provider presets",
+      "providerFrom": "Endpoints are prefilled. Add your API key and go.",
+      "note": "Counts as of 2026-11-13. The catalog refreshes every 6 hours."
+    },
+    "supplement": {
+      "offerTitle": "Search other skill directories for “{q}”",
+      "offerBody": "Your search term will be sent to the third-party sites {sites}. Only the term is sent, never your account or other personal details.",
+      "offerAction": "Send and search",
+      "searching": "Searching other skill directories…",
+      "foundTitle": "From other skill directories",
+      "foundVia": "Via {sites}",
+      "listingsNote": "These skills are not in the store yet. See their own site for how to install them.",
+      "viewOn": "View on {site}",
+      "partial": "Some sites did not answer, so there may be more.",
+      "none": "No other skill directory lists “{q}” either.",
+      "unavailable": "Other skill directories cannot be searched right now.",
+      "retry": "Retry"
+    },
+    "favorite": {
+      "add": "Save {name}",
+      "remove": "Remove {name} from favorites",
+      "loginBody": "Log in to save favorites.",
+      "toastLabel": "Favorites",
+      "toast": {
+        "saved": "Saved to favorites",
+        "removed": "Removed from favorites",
+        "failed": "Couldn't save. Try again in a moment.",
+        "full": "You have 500 favorites. Remove some first."
+      }
+    }
+  },
+  "site": {
+    "footer": {
+      "tagline": "Skills and MCP servers for your agents. One click to install.",
+      "product": "Product",
+      "resources": "Resources",
+      "legal": "Legal",
       "store": "Store",
       "docs": "Docs",
       "pricing": "Pricing",
-      "publish": "Publish",
-      "login": "Log in",
-      "myHome": "My profile",
-      "settings": "Settings",
-      "theme": "Theme",
-      "language": "Language",
-      "logout": "Log out"
+      "download": "Download",
+      "source": "Source code",
+      "releases": "All releases",
+      "privacy": "Privacy Policy",
+      "terms": "Terms of Service",
+      "copyright": "© 2026 Agent Store",
+      "cli": "The aas CLI",
+      "supported": "Works with Claude Code and Codex today. More agents on the way.",
+      "client": "Desktop app"
     },
-    "categories": { "all": "All", "provider": "Providers", "skill": "Skills", "mcp": "MCP" },
-    "sort": { "all": "All", "new": "Newest", "popular": "Popular", "rating": "Top rated" },
-    "search": { "placeholder": "Search items, tags, or descriptions…" },
-    "filters": { "verifiedOnly": "Verified only" },
-    "card": { "install": "Install", "installed": "Installed" },
-    "lang": { "zh": "中文", "en": "English", "ja": "日本語", "ko": "한국어", "es": "Español" }
+    "marketing": {
+      "supLabel": "Supported agents",
+      "supMore": "More coming",
+      "supLine": "Works with Claude Code and Codex today. More agents on the way.",
+      "downloadFree": "Download free",
+      "downloadMac": "Download for Mac",
+      "downloadWin": "Download for Windows",
+      "downloadLinux": "Download for Linux",
+      "platforms": "macOS · Windows · Linux",
+      "shotNote": "Screenshots of the Linux app.",
+      "cta": {
+        "title": "Skip the setup.",
+        "dim": "Free for macOS, Windows and Linux.",
+        "cap": "Pro is optional, from {price} / month"
+      },
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the text and copy it manually."
+    },
+    "home": {
+      "metaTitle": "Agent Store: Everything your agents need",
+      "metaDescription": "70,000+ skills and MCP servers, one click into your agents. No config files to edit. Works with Claude Code and Codex today, more agents on the way.",
+      "titleA": "Everything your agents need",
+      "titleComma": "",
+      "titleB": "All in one place",
+      "titlePlain": "Everything your agents need. All in one place",
+      "lede": "70,000+ skills and MCP servers, one click into your agents. No config files to edit.",
+      "cli": "Install with the CLI",
+      "allReleases": "All releases",
+      "browse": "Browse the store",
+      "demo": {
+        "title": "It edits the config files.",
+        "dim": "You click install.",
+        "window": "Agent Store for desktop",
+        "tabsLabel": "Switch the demo",
+        "install": {
+          "name": "Install",
+          "caption": "One click. Every agent that supports it, set up.",
+          "alt": "The install dialog: agent-browser going in globally, a switch for Claude Code and one for Codex, and what installing writes"
+        },
+        "mcp": {
+          "name": "MCP",
+          "caption": "See which agents each MCP server is on for. Disable without deleting.",
+          "alt": "The MCP page: three installed MCP servers, each with a switch for Claude Code and one for Codex; Context7's details on the right: per-agent switches, API key and how it runs"
+        },
+        "providers": {
+          "name": "Providers",
+          "caption": "Switch API providers without touching env vars. Requests go through the local relay and are logged one by one.",
+          "alt": "The Providers page: the local relay is running and passes Codex's requests to OpenRouter"
+        },
+        "usage": {
+          "name": "Usage",
+          "caption": "See what each provider used, at a glance.",
+          "alt": "The Usage page: spend over the last 7 days, totals for cost, tokens, requests, success rate and models, and a breakdown by provider, model and agent"
+        }
+      },
+      "keys": {
+        "title": "Set it up once.",
+        "dim": "Every agent gets it. No repeat setup.",
+        "more": "See the app",
+        "click": {
+          "title": "One click.",
+          "body": "Config written for you."
+        },
+        "agents": {
+          "title": "Every agent.",
+          "body": "Install once, live in every agent that supports it."
+        },
+        "toggle": {
+          "title": "On and off.",
+          "body": "Toggle per agent, anytime."
+        },
+        "web": {
+          "title": "From the web.",
+          "body": "Click install in your browser. The app takes over."
+        }
+      },
+      "manage": {
+        "title": "Dozens installed. Which ones are live?",
+        "dim": "One window shows them all.",
+        "lede": "Every skill, MCP server and provider you've installed is listed in the app. Each row has a switch per agent, so you can see what's on where.",
+        "link": "See how the app manages them",
+        "window": "Agent Store · Skills",
+        "alt": "The Skills page in a narrow window: six installed skills, each with a switch for Claude Code and one for Codex"
+      },
+      "catalog": {
+        "title": "If your agent can use it, it's here.",
+        "dim": "70,000+ skills and MCP servers, refreshed every 6 hours.",
+        "tabsLabel": "Categories",
+        "shelfLabel": "{kind} samples. Scroll sideways",
+        "note": "As of 2026-11-13: 61,815 MCP servers and 8,391 skills.",
+        "all": "See all {kind}",
+        "empty": "The catalog can't be reached right now. Try again later.",
+        "unknownAuthor": "Unknown author",
+        "kinds": {
+          "skill": "skills",
+          "mcp": "MCP servers",
+          "provider": "providers"
+        },
+        "tabs": {
+          "skill": "Skills",
+          "mcp": "MCP",
+          "provider": "Providers"
+        }
+      }
+    },
+    "client": {
+      "metaTitle": "Desktop app",
+      "metaDescription": "Install skills and MCP servers in a click, toggle them per agent, and switch providers without editing env vars. Works with Claude Code and Codex.",
+      "title": "The desktop app",
+      "dim": "Install and manage, in one window.",
+      "lede": "Install in a click, toggle per agent, switch providers without editing env vars.",
+      "installGuide": "Install guide",
+      "heroWindow": "Agent Store · Skills",
+      "heroAlt": "The Skills page of the desktop app: six installed skills, each with a switch for Claude Code and one for Codex",
+      "library": {
+        "title": "Set it up once.",
+        "dim": "Each agent gets its own switch.",
+        "lede": "A skill is stored once and every agent that supports it reads that copy. Flip the switch where you need it.",
+        "window": "tdd · per-agent switches (diagram)",
+        "source": "One copy in the library",
+        "sameSource": "The same copy",
+        "reads": "{tool} reads here",
+        "enable": "Enable for {tool}"
+      },
+      "mcp": {
+        "title": "Fill in settings once.",
+        "dim": "Disable without deleting.",
+        "lede": "MCP servers that need an API key get it here. One switch per agent; disabling flips the switch and keeps your settings.",
+        "link": "Find Context7 in the store",
+        "window": "Agent Store · MCP",
+        "alt": "The MCP page: three installed MCP servers, each with a switch for Claude Code and one for Codex; Context7's details on the right: per-agent switches, API key and how it runs"
+      },
+      "web": {
+        "title": "Click install in your browser.",
+        "dim": "The app takes it from there.",
+        "clickTitle": "Click Install",
+        "clickBody": "Packages in the store have an Install button. It sends an install link.",
+        "openTitle": "The app opens",
+        "openBody": "The app asks you to confirm and shows the publisher and category. Confirm, and it installs into every agent that supports it.",
+        "noAppTitle": "No app yet",
+        "noAppBody": "The page gives you an install command to paste into a terminal."
+      },
+      "relay": {
+        "title": "Switch providers without touching env vars.",
+        "dim": "If one fails, the next takes over.",
+        "lede": "Set the order. Requests go to the first provider and move to the next when it errors.",
+        "plans": "Free fails over between the first two. Pro has no limit and steers around providers that failed recently.",
+        "fail": "Make the first one fail (demo)",
+        "relay": "Local relay",
+        "provider": "Provider {x}",
+        "retry": "retry {name}",
+        "alt": "Requests go from your agents to the local relay, then to providers in order. When the first fails, the second gets the request"
+      },
+      "usage": {
+        "title": "What each provider used.",
+        "dim": "At a glance.",
+        "lede": "Cost, tokens and requests for today, 7 days and 30 days, kept on your machine.",
+        "free": "Free: usage dashboard.",
+        "pro": "Pro: budget and overspend alerts, usage analytics and billing export.",
+        "link": "See pricing",
+        "window": "Agent Store · Usage",
+        "alt": "The Usage page: spend over the last 7 days, totals for cost, tokens, requests, success rate and models, and a breakdown by provider, model and agent"
+      },
+      "faq": {
+        "title": "FAQ",
+        "agents": {
+          "q": "Which agents does it support?",
+          "a": "Works with Claude Code and Codex today. More agents on the way. One install sets up every agent that supports the package."
+        },
+        "noApp": {
+          "q": "Can I use it without the app?",
+          "a": "Yes. A package's details include an install command to paste into a terminal, unless the upstream lists no install method. The app also ships the aas CLI for installing and managing from a terminal."
+        },
+        "os": {
+          "q": "Which operating systems?",
+          "a": "macOS, Windows and Linux."
+        },
+        "price": {
+          "q": "Is it free?",
+          "a": "Browsing, installing, the local relay and the usage dashboard are free. Pro adds budget alerts, usage analytics, smart routing and multi-key rotation."
+        },
+        "update": {
+          "q": "How do I update what's installed?",
+          "a": "Update in the app, or run aas update."
+        },
+        "unsigned": {
+          "q": "Why does my OS block the first launch?",
+          "a": "The installers aren't signed with a developer certificate yet. The <link>download page</link> has the steps."
+        }
+      }
+    },
+    "docs": {
+      "metaTitle": "Docs",
+      "metaDescription": "Agent Store guide: install the desktop client, browse and install, local relay, CLI and subscriptions.",
+      "title": "Docs",
+      "dim": "From first install to the CLI.",
+      "toc": "On this page",
+      "read": "Read",
+      "crumb": "Breadcrumb",
+      "nav": "Docs sections",
+      "prevNext": "Previous and next",
+      "prev": "Previous",
+      "next": "Next",
+      "see": {
+        "skill": "See skills",
+        "mcp": "See MCP",
+        "provider": "See providers"
+      },
+      "articles": {
+        "install": {
+          "title": "Install the app",
+          "card": "Download, first launch.",
+          "lede": "Download, allow it once, start using it."
+        },
+        "browse": {
+          "title": "Browse and install",
+          "card": "Find it in the store. Install in a click.",
+          "lede": "Find it in the store. Install in a click."
+        },
+        "relay": {
+          "title": "Local relay",
+          "card": "Switch providers. Fail over automatically.",
+          "lede": "Switch providers. Fail over automatically."
+        },
+        "cli": {
+          "title": "The aas CLI",
+          "card": "Search, install and enable without the app.",
+          "lede": "Search, install and enable without opening the app."
+        },
+        "plans": {
+          "title": "Plans",
+          "card": "What's in Free. What Pro adds.",
+          "lede": "Installing and managing is free."
+        }
+      },
+      "sections": [
+        {
+          "id": "about",
+          "title": "What is Agent Store",
+          "body": "Agent Store is an \"app store + local management client\" for Claude Code / Codex. The web store in the browser is for discovering and searching; the desktop client on your machine manages installed resources, shows usage and runs the built-in local relay. You can install three kinds of resources:",
+          "bullets": [
+            "Skills: workflows and expertise added to Claude Code / Codex",
+            "MCP servers: external tools and data sources connected through the Model Context Protocol",
+            "Providers: model access configurations, including your own API key and upstream address"
+          ]
+        },
+        {
+          "id": "install",
+          "title": "Install the desktop client",
+          "body": "Get the macOS (Universal, works on Apple silicon and Intel), Windows or Linux (.deb / .rpm) desktop client from the download page. The client manages installed resources on this machine, maintains provider configurations, runs the local relay and shows usage.",
+          "bullets": [
+            "The installers aren't signed with a developer certificate yet, so the system blocks them on first launch. This is expected; the files are not damaged",
+            "If macOS says the app was \"Not Opened\" because Apple could not verify it, or that it \"is damaged and can't be opened\": drag the app into \"Applications\", run xattr -cr \"/Applications/Agent Store.app\" in Terminal, then double-click to open it",
+            "If Windows shows \"Unknown publisher\": click \"More info\", then \"Run anyway\"",
+            "These prompts will go away once Apple / Windows code signing is in place"
+          ]
+        },
+        {
+          "id": "browse",
+          "title": "Browse and install in the store",
+          "body": "The store page is a table with one package per row, showing category, publisher and installs. At the top you can switch category, show only packages from verified publishers, and sort by installs / date added; press / to search.",
+          "bullets": [
+            "Click a row to open details on the right: what runs after installation, install command, specs and README",
+            "\"Install\" first tries to open the desktop client; if no client is detected, it copies the install command and prompts you to download"
+          ]
+        },
+        {
+          "id": "where",
+          "title": "Where the three resource types are installed",
+          "body": "Installing downloads the resource to the ~/.agent-store directory on your machine (with subdirectories for skills, MCP and providers), then connects it to the tools you choose by type: skills are linked into each tool's skills directory, MCP servers and providers are written into each tool's config. When enabling a resource, you specify which tool it applies to (Claude Code or Codex).",
+          "bullets": [
+            "Skills: the whole skill directory is kept once in ~/.agent-store/skills/<slug>/, and each tool you enable gets a symlink to it: ~/.claude/skills/<name> for Claude Code, ~/.codex/skills/<name> for Codex",
+            "MCP: the server entry is written into the tool config: mcpServers in ~/.claude.json for Claude Code, mcp_servers in ~/.codex/config.toml for Codex",
+            "Providers: registered as an editable access configuration (API key, upstream address, model mapping, etc.), which takes effect through the local relay once enabled"
+          ]
+        },
+        {
+          "id": "relay",
+          "title": "Local relay",
+          "body": "The local relay (local) is central to using providers. Once enabled, it points the API address of Claude Code / Codex to a loopback port on this machine (default http://127.0.0.1:18780, listening only on 127.0.0.1). Requests go to the local relay first and are then forwarded to the real upstream according to the provider configuration.",
+          "bullets": [
+            "No need to give the CLI your real API key: the relay gives the CLI a placeholder token, and the real credential stays only in the local provider configuration, attached by the relay when forwarding",
+            "Model mapping and allowlist: rewrite the model name in the request to one the upstream supports, or have a provider handle only models in its allowlist",
+            "Usage metering: input / output / cache tokens, cost, latency and status code are recorded for each request",
+            "You can have multiple listener configurations, each on its own port (starting at 18780 by default, adding 100 for each)"
+          ],
+          "code": "# Claude Code\nANTHROPIC_BASE_URL=http://127.0.0.1:18780\n\n# Codex\nmodel_providers.\"aas-relay\".base_url = \"http://127.0.0.1:18780\""
+        },
+        {
+          "id": "levels",
+          "title": "Level priority and fallback",
+          "body": "Each provider configuration has a Level (an integer; lower means higher priority; default 1). A request first selects candidate providers from the lowest Level up and tries the highest-priority one first; when a candidate fails, it moves to the next. It switches to the next candidate when:",
+          "bullets": [
+            "A network-level error occurs, such as connection refused or DNS failure",
+            "The upstream returns a 5xx",
+            "The requested model is not in this provider's allowlist"
+          ]
+        },
+        {
+          "id": "cli",
+          "title": "Command line",
+          "body": "You can install and manage resources without opening the desktop client: install a resource with install, apply it to a tool with enable, then write enabled resources into the tool config with sync.",
+          "code": "aas install <id|slug>           # Install from the catalog\naas list                        # List installed\naas search <query>              # Search the catalog\naas info <slug>                 # Show resource details\naas enable <slug> --for claude  # Enable for Claude Code\naas disable <slug> --for codex  # Disable for Codex\naas sync                        # Write enabled resources into tool config\naas relay start|stop|status     # Manage the local relay\naas usage --days 7              # Show usage and cost\naas update [slug]               # Update installed resources"
+        },
+        {
+          "id": "usage",
+          "title": "Usage dashboard",
+          "body": "The overview page of the desktop client summarizes the usage recorded by the local relay: consumption trend (today / last 7 days / last 30 days), total cost, total tokens, total requests and model distribution, plus the local relay's listening address, today's requests, success rate and on/off switch. Recent requests are listed one by one with app, model → provider, latency and status code. On the command line, aas usage shows the same summary and can filter by days, provider or tool."
+        },
+        {
+          "id": "pro",
+          "title": "Pro features",
+          "body": "A Pro subscription unlocks usage governance:",
+          "bullets": [
+            "Budgets and overspend alerts: set a budget cap per provider and get alerted when nearing or exceeding it",
+            "Usage analytics and export: more detailed cost / token analysis and data export",
+            "Smart routing: failover across any number of providers, skipping the ones that failed recently",
+            "Multi-key rotation: configure several API keys for one provider and take turns with them to spread single-key rate limits"
+          ]
+        },
+        {
+          "id": "plans",
+          "title": "Subscriptions and lifetime purchase",
+          "body": "Browsing, installing, the local relay and the usage dashboard are free for everyone. If you need Pro, you can subscribe monthly or yearly, or make a one-time lifetime purchase:",
+          "bullets": [
+            "Free: browse and install resources, local relay forwarding (failover across up to two providers), usage dashboard",
+            "Pro monthly: {monthly} / month",
+            "Pro yearly: {yearly} / year",
+            "Lifetime: {lifetime}, pay once, Pro forever",
+            "Cancel or resume on the Subscription tab of your dashboard. After canceling, Pro stays until the period ends and can be resumed until then; orders and payments are on Waffo's billing page"
+          ]
+        }
+      ]
+    },
+    "pricing": {
+      "metaTitle": "Pricing",
+      "metaDescription": "Installing and managing is free. Pro adds budget alerts, usage analytics, smart routing and multi-key rotation.",
+      "title": "Pricing",
+      "dim": "Installing and managing is free.",
+      "lede": "Pro adds budget alerts, usage analytics, smart routing and multi-key rotation.",
+      "period": "Billing period",
+      "monthly": "Monthly",
+      "yearly": "Yearly",
+      "lifetime": "Lifetime",
+      "note": {
+        "monthly": "Billed monthly. Cancel anytime",
+        "yearly": "Two months free",
+        "lifetime": "Pay once"
+      },
+      "per": {
+        "monthly": "/ month",
+        "yearly": "/ year",
+        "lifetime": "one-time"
+      },
+      "free": "Free",
+      "pro": "Pro",
+      "freePrice": "Free forever",
+      "freeSub": "No account needed.",
+      "chipTrial": "{days}-day free trial",
+      "chipLifetime": "One-time",
+      "proSub": "Then {price} {per}. Cancel anytime.",
+      "lifetimeSub": "One payment. Pro forever.",
+      "freeFeatures": [
+        "Browse, search and install everything",
+        "Local relay: Level-based routing with automatic failover (up to two providers)",
+        "Usage dashboard"
+      ],
+      "proFeatures": [
+        "Everything in Free",
+        "Budget and overspend alerts",
+        "Usage analytics and billing export",
+        "Smart routing: no provider limit, steers around ones that failed recently",
+        "Multi-key rotation: several keys for one provider, used in turn"
+      ],
+      "lifetimeFeatures": [
+        "All local Pro features",
+        "Pay once, use forever",
+        "No subscription or monthly fee"
+      ],
+      "trial": "Start {days}-day trial",
+      "upgrade": "Upgrade now",
+      "buy": "Buy lifetime",
+      "working": "Opening checkout…",
+      "failed": "Couldn't open checkout. Please try again later.",
+      "current": "Current plan",
+      "manage": "Manage subscription",
+      "viewPlan": "View plan and orders",
+      "ownedSubscription": "You're on {plan}. Switching period or buying lifetime isn't available here.",
+      "ownedLifetime": "You own Pro Lifetime. No subscription needed.",
+      "merchant": "Payments by Waffo. Prices include tax.",
+      "compare": {
+        "title": "Compare plans",
+        "dim": "Where Free and Pro differ.",
+        "feature": "Feature",
+        "yes": "Yes",
+        "no": "No",
+        "rows": [
+          "Browse, search and install everything",
+          "Local relay: Level-based routing with automatic failover",
+          "Providers in a failover",
+          "Usage dashboard",
+          "Budget and overspend alerts",
+          "Usage analytics and billing export",
+          "Smart routing",
+          "Multi-key rotation"
+        ],
+        "failoverFree": "2",
+        "failoverPro": "No limit"
+      }
+    },
+    "download": {
+      "metaTitle": "Download",
+      "metaDescription": "Download the Agent Store desktop app for macOS, Windows and Linux. Free.",
+      "title": "Download the desktop app",
+      "dimOs": "Your {os} installer is highlighted.",
+      "dimAny": "For macOS, Windows and Linux.",
+      "lede": "Free. Once it's installed, the store's Install buttons hand off to it.",
+      "version": "Latest version {version}",
+      "platformsLabel": "Installers",
+      "os": {
+        "mac": "macOS",
+        "win": "Windows",
+        "linux": "Linux"
+      },
+      "detail": {
+        "mac": "Universal. Apple silicon and Intel",
+        "win": "64-bit (x64)",
+        "linux": "x86_64"
+      },
+      "kind": {
+        "dmg": "Disk image",
+        "exe": "Installer",
+        "msi": "MSI package",
+        "deb": "Debian / Ubuntu",
+        "rpm": "Fedora / openSUSE",
+        "appimage": "Other distros, no install"
+      },
+      "recommended": "Recommended",
+      "unavailable": "The file list of the latest release can't be read right now. The buttons below go to the latest installers.",
+      "unsigned": "Installers aren't signed with a developer certificate yet. Your OS blocks the first launch once.",
+      "unsignedLink": "See how to allow it",
+      "firstRun": {
+        "title": "First launch",
+        "dim": "Your OS blocks it once. Allow it and go.",
+        "macTitle": "It says \"Not Opened\" or \"damaged\"",
+        "macBody": "Drag the app to Applications, run this in Terminal, then open it.",
+        "winTitle": "It says \"Unknown publisher\"",
+        "winBody": "Click More info, then Run anyway.",
+        "linuxTitle": "No prompt",
+        "linuxBody": "On Debian or Ubuntu run <code>sudo apt install ./file.deb</code>. On Fedora run <code>sudo dnf install ./file.rpm</code>.",
+        "linuxAppImage": "AppImage: <code>chmod +x file.AppImage</code>, then run it.",
+        "copyName": "The command to allow the app"
+      },
+      "releases": {
+        "title": "All releases",
+        "dim": "Release notes are there too.",
+        "body": "The app ships the <code>aas</code> CLI.",
+        "link": "View on GitHub"
+      },
+      "next": {
+        "title": "After installing",
+        "body": "Go back to the store and click Install. The app takes over.",
+        "store": "Go to the store",
+        "docs": "Read the docs",
+        "client": "See the app"
+      }
+    },
+    "dashboard": {
+      "metaTitle": "Dashboard",
+      "title": "Dashboard",
+      "tabs": "Dashboard sections",
+      "tab": {
+        "account": "Account",
+        "subscription": "Subscription",
+        "favorites": "Favorites"
+      },
+      "gateTitle": "Log in first",
+      "gateBody": "Your account, subscription and favorites live here.",
+      "home": "Back to home",
+      "name": "Name",
+      "email": "Email",
+      "signIn": "Sign-in",
+      "plan": "Plan",
+      "planUnknown": "Unavailable",
+      "view": "View",
+      "logoutTitle": "Log out",
+      "logoutBody": "Your favorites and subscription stay on the account.",
+      "logout": "Log out",
+      "planError": "We can't read your subscription right now. Refresh in a moment.",
+      "status": {
+        "active": "Active",
+        "trialing": "Trial",
+        "canceling": "Cancels at period end",
+        "canceled": "Canceled",
+        "past_due": "Payment failed"
+      },
+      "line": {
+        "renews": "Renews on {date}.",
+        "renewsUndated": "Renews automatically at period end.",
+        "lifetime": "Lifetime. No renewals.",
+        "canceling": "Pro stays until {date}. After that you're on Free and won't be charged.",
+        "cancelingUndated": "Pro stays until the period ends. After that you're on Free and won't be charged.",
+        "canceled": "Ended on {date}. You're on Free.",
+        "canceledUndated": "This subscription has ended. You're on Free.",
+        "pastDue": "The last renewal payment didn't go through, so Pro is paused. Check the payment on Waffo's billing page."
+      },
+      "cancel": "Cancel subscription",
+      "resume": "Resume subscription",
+      "resubscribe": "Subscribe again",
+      "portal": "Orders and payments",
+      "portalNote": "Waffo keeps your orders, subscription and payments. See them on its billing page.",
+      "working": {
+        "cancel": "Canceling…",
+        "resume": "Resuming…",
+        "portal": "Opening…"
+      },
+      "failed": {
+        "cancel": "Couldn't cancel. Refresh in a moment to check.",
+        "resume": "Couldn't resume. Refresh in a moment to check.",
+        "portal": "Couldn't open Waffo's billing page. Please try again later."
+      },
+      "done": {
+        "cancel": "Set to cancel at period end.",
+        "resume": "Subscription resumed."
+      },
+      "confirm": {
+        "title": "Cancel your subscription?",
+        "happens": "Pro stays until {date}. After that you're on Free and won't be renewed.",
+        "happensUndated": "Pro stays until the period ends. After that you're on Free and won't be renewed.",
+        "notHappens": "Canceling doesn't refund what you've paid. You can resume any time before the period ends.",
+        "keep": "Keep Pro",
+        "confirm": "Cancel subscription",
+        "close": "Close"
+      },
+      "retry": "Try again",
+      "loading": "Loading",
+      "perks": "What Pro includes",
+      "billing": "Billing",
+      "merchant": "Payments by",
+      "freeBody": "Installing and managing work on Free. Pro adds budget alerts, usage analytics, smart routing and multi-key rotation.",
+      "upgrade": "Upgrade to Pro",
+      "favCount": "{count} saved",
+      "favEmptyTitle": "No favorites yet",
+      "favEmptyBody": "Tap the heart on any package in the store.",
+      "favEmptyAction": "Browse the store",
+      "favView": "View",
+      "favViewLabel": "View {name}",
+      "favRemove": "Remove",
+      "favRemoveLabel": "Remove {name} from favorites",
+      "favGone": "No longer in the catalog",
+      "favError": "Couldn't load your favorites. Refresh in a moment."
+    },
+    "login": {
+      "title": "Log in to Agent Store",
+      "body": "Log in to save favorites and subscribe to Pro.",
+      "github": "Continue with GitHub",
+      "google": "Continue with Google",
+      "consent": "By continuing you agree to the <terms>Terms</terms> and <privacy>Privacy Policy</privacy>.",
+      "close": "Close",
+      "failed": "The sign-in didn't finish. Try again."
+    },
+    "auth": {
+      "signingIn": "Logging you in…",
+      "home": "Back to home",
+      "desktop": {
+        "working": "Working on it…",
+        "noToken": "No sign-in token",
+        "noTokenHint": "Go back to the app and log in again.",
+        "returning": "Logged in. Returning to the app",
+        "returningHint": "If your browser didn't open the app, use the button below.",
+        "openApp": "Open Agent Store"
+      },
+      "device": {
+        "home": "Back to home",
+        "loading": {
+          "title": "Reading the sign-in request…"
+        },
+        "working": {
+          "title": "Working…"
+        },
+        "signIn": {
+          "title": "Log in to connect the desktop app",
+          "body": "After you log in, confirm the code the app shows and the app finishes signing in.",
+          "github": "Continue with GitHub",
+          "google": "Continue with Google"
+        },
+        "confirm": {
+          "title": "Let the desktop app sign in?",
+          "body": "The Agent Store app wants to sign in as {email}.",
+          "codeLabel": "Sign-in code",
+          "check": "Check that the app shows the same code. If you didn't start this, choose Deny.",
+          "allow": "Allow",
+          "deny": "Deny"
+        },
+        "approved": {
+          "title": "Allowed",
+          "body": "Go back to the app; it finishes signing in on its own. You can close this page."
+        },
+        "denied": {
+          "title": "Denied",
+          "body": "The app won't sign in. To sign in, start again from the app."
+        },
+        "expired": {
+          "title": "This sign-in request has expired",
+          "body": "Codes are valid for 10 minutes. Sign in again from the app."
+        },
+        "used": {
+          "title": "This sign-in request was already handled",
+          "body": "Each code works once. To sign in again, start again from the app."
+        },
+        "otherAccount": {
+          "title": "This sign-in request belongs to another account",
+          "body": "Another account opened it, so it can't be approved here. Sign in again from the app."
+        },
+        "invalid": {
+          "title": "Sign-in request not found",
+          "body": "The link may be incomplete. Sign in again from the app."
+        },
+        "failed": {
+          "title": "Something went wrong",
+          "body": "Try again later, or sign in again from the app."
+        }
+      }
+    },
+    "legal": {
+      "updated": "Updated {date}",
+      "zhOnly": "This page is currently available in Chinese only.",
+      "home": "Back to home"
+    },
+    "notFound": {
+      "metaTitle": "Page not found",
+      "title": "This page doesn't exist",
+      "body": "The address may be wrong, or the page has moved. Search for the package you wanted.",
+      "store": "Go to the store",
+      "home": "Back to home",
+      "search": "Search skills, MCP and providers",
+      "submit": "Search"
+    },
+    "error": {
+      "title": "Something went wrong",
+      "body": "There was a problem loading this page. Try again; if it still doesn't work, come back later.",
+      "retry": "Retry",
+      "home": "Back to home"
+    }
   }
 }

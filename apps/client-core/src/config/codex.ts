@@ -1,28 +1,26 @@
-import { readFile, writeFile, mkdir, copyFile, rm } from 'fs/promises'
+import { readFile, rm } from 'fs/promises'
 import { join } from 'path'
-import { parse, stringify } from '@iarna/toml'
-import type { JsonMap } from '@iarna/toml'
+import { parse, patch, stringify } from '@decimalturn/toml-patch'
 import { load } from 'js-yaml'
-import type { MCPItem } from '@as/types'
-import { buildLegacyMcpServerConfig, type McpServerConfig } from './mcp'
-import { readProviderConnection } from './provider'
+import { itemDir } from '../paths'
+import { resolveCodexCli, syncCodexMcp, type CodexMcpCli } from './codex-mcp'
+import { atomicWriteFile, backupFile, ConfigParseError, readJsonObject, replaceSecretJsonFile } from './safe-file'
+import { ensureRelayToken, RELAY_TOKEN_HEADER } from '../relay/token'
 import { readRelayState, writeRelayState, clearRelayState } from '../relay/relay-state'
 import { RELAY_PORT } from '../relay/server'
-
-const CATEGORY_DIR: Record<string, string> = {
-  provider: 'providers',
-  skill: 'skills',
-  mcp: 'mcps',
-}
 
 const RELAY_PROVIDER_KEY = 'aas-relay'
 
 interface CodexRelayState {
   originalModelProvider: string | null
-  originalModelProviders: Record<string, unknown> | null
-  originalAuth: Record<string, unknown> | null
-  originalPreferredAuthMethod: string | null
+  // Written by versions that also took over auth.json and preferred_auth_method.
+  originalAuth?: Record<string, unknown> | null
+  originalPreferredAuthMethod?: string | null
 }
+
+// What those versions wrote into auth.json / config.toml.
+const LEGACY_RELAY_API_KEY = RELAY_PROVIDER_KEY
+const LEGACY_RELAY_AUTH_METHOD = 'apikey'
 
 function readRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -42,221 +40,176 @@ function normalizeConfig(config: Record<string, unknown>): Record<string, unknow
 }
 
 async function readConfig(codexConfigDir: string): Promise<Record<string, unknown>> {
+  const tomlPath = join(codexConfigDir, 'config.toml')
+  let raw: string | undefined
   try {
-    const raw = await readFile(join(codexConfigDir, 'config.toml'), 'utf-8')
-    return normalizeConfig((parse(raw) as unknown as Record<string, unknown>) ?? {})
-  } catch {
+    raw = await readFile(tomlPath, 'utf-8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+  }
+  if (raw !== undefined) {
+    // A config.toml that does not parse must never be overwritten with a partial view.
     try {
-      const raw = await readFile(join(codexConfigDir, 'config.yaml'), 'utf-8')
-      const parsed = load(raw)
-      return parsed && typeof parsed === 'object'
-        ? normalizeConfig(parsed as Record<string, unknown>)
-        : {}
-    } catch {
-      return {}
+      return normalizeConfig((parse(raw) as unknown as Record<string, unknown>) ?? {})
+    } catch (e) {
+      throw new ConfigParseError(tomlPath, (e as Error).message)
     }
   }
-}
-
-async function writeConfig(codexConfigDir: string, config: Record<string, unknown>): Promise<void> {
-  await mkdir(codexConfigDir, { recursive: true })
-  await writeFile(join(codexConfigDir, 'config.toml'), stringify(config as JsonMap))
-}
-
-async function readAuth(codexConfigDir: string): Promise<Record<string, unknown>> {
   try {
-    return JSON.parse(await readFile(join(codexConfigDir, 'auth.json'), 'utf-8')) as Record<string, unknown>
+    const parsed = load(await readFile(join(codexConfigDir, 'config.yaml'), 'utf-8'))
+    return parsed && typeof parsed === 'object'
+      ? normalizeConfig(parsed as Record<string, unknown>)
+      : {}
   } catch {
     return {}
   }
 }
 
-async function writeAuth(codexConfigDir: string, auth: Record<string, unknown>): Promise<void> {
-  await mkdir(codexConfigDir, { recursive: true })
+// Patching the existing text instead of re-serialising keeps the user's comments and layout.
+async function writeConfig(codexConfigDir: string, config: Record<string, unknown>): Promise<void> {
+  const tomlPath = join(codexConfigDir, 'config.toml')
+  let existing: string | undefined
+  try {
+    existing = await readFile(tomlPath, 'utf-8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+  }
+  await atomicWriteFile(tomlPath, existing === undefined ? stringify(config) : patch(existing, config), 0o600)
+}
+
+async function readAuth(codexConfigDir: string): Promise<Record<string, unknown>> {
+  return (await readJsonObject(join(codexConfigDir, 'auth.json'))) ?? {}
+}
+
+/** Backs up the previous auth.json when `aasHome` is given. */
+async function writeAuth(codexConfigDir: string, auth: Record<string, unknown>, aasHome?: string): Promise<void> {
+  const path = join(codexConfigDir, 'auth.json')
   if (Object.keys(auth).length === 0) {
-    await rm(join(codexConfigDir, 'auth.json'), { force: true })
+    if (aasHome) await backupFile(aasHome, path)
+    await rm(path, { force: true })
     return
   }
-  await writeFile(join(codexConfigDir, 'auth.json'), JSON.stringify(auth, null, 2))
+  await replaceSecretJsonFile(aasHome, path, auth)
 }
 
-export async function upsertCodexMcpServer(
-  codexConfigDir: string,
-  slug: string,
-  entry: McpServerConfig
-): Promise<void> {
+/** Removes one `[mcp_servers.<name>]` table as-is; only `as migrate` uses it, for entries it proved it wrote. */
+export async function removeCodexMcpServer(codexConfigDir: string, name: string): Promise<void> {
   const config = await readConfig(codexConfigDir)
   const mcpServers = (config['mcp_servers'] ?? {}) as Record<string, unknown>
-  mcpServers[slug] = entry
-  config['mcp_servers'] = mcpServers
-  await writeConfig(codexConfigDir, config)
-}
-
-export async function removeCodexMcpServer(codexConfigDir: string, slug: string): Promise<void> {
-  const config = await readConfig(codexConfigDir)
-  const mcpServers = (config['mcp_servers'] ?? {}) as Record<string, unknown>
-  delete mcpServers[slug]
+  delete mcpServers[name]
   if (Object.keys(mcpServers).length > 0) config['mcp_servers'] = mcpServers
   else delete config['mcp_servers']
   await writeConfig(codexConfigDir, config)
 }
 
-interface CodexProviderConfigInput {
-  providerKey: string
-  name: string
-  baseUrl: string
-  apiKey: string
-  model?: string
-  adapter?: string
+export interface CodexSyncOptions {
+  /** Take over a same-name user entry (MCP only). */
+  replace?: boolean
+  /** Remove an entry even if it changed outside Agent Store (MCP only). */
+  force?: boolean
+  /** Run an MCP enable's ownership checks without writing anything. */
+  dryRun?: boolean
+  /** Injected CLI for tests; defaults to the installed `codex`. */
+  cli?: CodexMcpCli | null
 }
 
-export async function upsertCodexProviderConnection(
-  codexConfigDir: string,
-  input: CodexProviderConfigInput
-): Promise<void> {
-  const config = await readConfig(codexConfigDir)
-  const auth = await readAuth(codexConfigDir)
-  const providers = (config['model_providers'] ?? {}) as Record<string, unknown>
-
-  config['preferred_auth_method'] = 'apikey'
-  config['model_provider'] = input.providerKey
-  if (input.model) config['model'] = input.model
-
-  const providerConfig: Record<string, unknown> = {
-    name: input.name,
-    base_url: input.baseUrl,
-    wire_api: 'responses',
-    requires_openai_auth: false,
-  }
-  if (input.adapter) providerConfig['adapter'] = input.adapter
-  providers[input.providerKey] = providerConfig
-  config['model_providers'] = providers
-
-  auth['OPENAI_API_KEY'] = input.apiKey
-  await writeConfig(codexConfigDir, config)
-  await writeAuth(codexConfigDir, auth)
-}
-
-export async function removeCodexProviderConnection(
-  codexConfigDir: string,
-  providerKey: string
-): Promise<void> {
-  const config = await readConfig(codexConfigDir)
-  const auth = await readAuth(codexConfigDir)
-  const isActiveProvider = config['model_provider'] === providerKey
-  const providers = (config['model_providers'] ?? {}) as Record<string, unknown>
-
-  if (isActiveProvider) {
-    delete config['model_provider']
-    if (config['preferred_auth_method'] === 'apikey') delete config['preferred_auth_method']
-    delete auth['OPENAI_API_KEY']
-  }
-
-  delete providers[providerKey]
-  if (Object.keys(providers).length > 0) config['model_providers'] = providers
-  else delete config['model_providers']
-
-  await writeConfig(codexConfigDir, config)
-  await writeAuth(codexConfigDir, auth)
-}
-
-export async function syncItemToCodex(
+export async function syncMcpToCodex(
   slug: string,
-  category: 'provider' | 'skill' | 'mcp',
   aasHome: string,
   codexConfigDir: string,
-  action: 'add' | 'remove'
+  action: 'add' | 'remove',
+  options: CodexSyncOptions = {}
 ): Promise<void> {
-  const dir = join(aasHome, CATEGORY_DIR[category], slug)
-  const config = await readConfig(codexConfigDir)
-
-  if (category === 'mcp') {
-    if (action === 'add') {
-      const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf-8')) as MCPItem
-      await upsertCodexMcpServer(codexConfigDir, slug, buildLegacyMcpServerConfig(manifest, dir))
-    } else {
-      await removeCodexMcpServer(codexConfigDir, slug)
-    }
-  } else if (category === 'skill') {
-    // Codex discovers skills as directories: skills/<name>/SKILL.md
-    const skillDir = join(codexConfigDir, 'skills', slug)
-    if (action === 'add') {
-      await mkdir(skillDir, { recursive: true })
-      await copyFile(join(dir, 'skill.md'), join(skillDir, 'SKILL.md'))
-    } else {
-      try { await rm(skillDir, { recursive: true, force: true }) } catch { /* already absent */ }
-    }
-  } else if (category === 'provider') {
-    if (action === 'add') {
-      const connection = await readProviderConnection(dir)
-      if (connection.apiKey && connection.baseUrl) {
-        await upsertCodexProviderConnection(codexConfigDir, {
-          providerKey: slug,
-          name: slug,
-          baseUrl: connection.baseUrl,
-          apiKey: connection.apiKey,
-        })
-      }
-    } else {
-      await removeCodexProviderConnection(codexConfigDir, slug)
-    }
-  }
+  const cli = options.cli === undefined ? resolveCodexCli() : options.cli
+  await syncCodexMcp({ aasHome, codexHome: codexConfigDir, itemDir: itemDir(aasHome, 'mcp', slug), cli }, slug, action, options)
 }
 
 export async function enableRelayForCodex(aasHome: string, codexConfigDir: string): Promise<void> {
+  const token = ensureRelayToken(aasHome)
   const config = await readConfig(codexConfigDir)
-  const auth = await readAuth(codexConfigDir)
 
   const existingSnapshot = await readRelayState<CodexRelayState>(aasHome, 'codex')
   if (!existingSnapshot) {
+    const current = config['model_provider']
     await writeRelayState<CodexRelayState>(aasHome, 'codex', {
-      originalModelProvider: typeof config['model_provider'] === 'string' ? config['model_provider'] : null,
-      originalModelProviders: (config['model_providers'] as Record<string, unknown> | undefined) ?? null,
-      originalAuth: Object.keys(auth).length > 0 ? auth : null,
-      originalPreferredAuthMethod: typeof config['preferred_auth_method'] === 'string' ? config['preferred_auth_method'] : null,
+      originalModelProvider: typeof current === 'string' && current !== RELAY_PROVIDER_KEY ? current : null,
     })
   }
 
+  // The relay provider needs no OpenAI login (requires_openai_auth = false), so
+  // auth.json is left alone; the token travels in a static request header.
   const providers = (config['model_providers'] ?? {}) as Record<string, unknown>
   providers[RELAY_PROVIDER_KEY] = {
     name: RELAY_PROVIDER_KEY,
     base_url: `http://127.0.0.1:${RELAY_PORT}`,
     wire_api: 'responses',
     requires_openai_auth: false,
+    http_headers: { [RELAY_TOKEN_HEADER]: token },
   }
   config['model_providers'] = providers
   config['model_provider'] = RELAY_PROVIDER_KEY
-  config['preferred_auth_method'] = 'apikey'
-
-  auth['OPENAI_API_KEY'] = RELAY_PROVIDER_KEY
 
   await writeConfig(codexConfigDir, config)
-  await writeAuth(codexConfigDir, auth)
 }
 
-export async function disableRelayForCodex(
-  aasHome: string,
-  codexConfigDir: string,
-  options?: { preserveOfficialAuthOnSwitch?: boolean }
-): Promise<void> {
+/**
+ * Undoes only what the relay owns: its own provider entry, and model_provider while
+ * it still points at that entry. Providers, logins and tokens that changed while the
+ * relay was on stay as they are now.
+ */
+export async function disableRelayForCodex(aasHome: string, codexConfigDir: string): Promise<void> {
   const snapshot = await readRelayState<CodexRelayState>(aasHome, 'codex')
   const config = await readConfig(codexConfigDir)
 
-  if (snapshot?.originalModelProvider != null) config['model_provider'] = snapshot.originalModelProvider
-  else delete config['model_provider']
+  // A snapshot taken while a takeover was already in place holds relay values as "originals".
+  if (config['model_provider'] === RELAY_PROVIDER_KEY) {
+    const original = snapshot?.originalModelProvider
+    if (original != null && original !== RELAY_PROVIDER_KEY) config['model_provider'] = original
+    else delete config['model_provider']
+  }
 
-  if (snapshot?.originalModelProviders != null) config['model_providers'] = snapshot.originalModelProviders
-  else delete config['model_providers']
+  const providers = config['model_providers'] as Record<string, unknown> | undefined
+  if (providers) {
+    delete providers[RELAY_PROVIDER_KEY]
+    if (Object.keys(providers).length === 0) delete config['model_providers']
+  }
 
-  if (snapshot?.originalPreferredAuthMethod != null) config['preferred_auth_method'] = snapshot.originalPreferredAuthMethod
-  else delete config['preferred_auth_method']
+  if (snapshot && 'originalPreferredAuthMethod' in snapshot && config['preferred_auth_method'] === LEGACY_RELAY_AUTH_METHOD) {
+    if (snapshot.originalPreferredAuthMethod != null) config['preferred_auth_method'] = snapshot.originalPreferredAuthMethod
+    else delete config['preferred_auth_method']
+  }
 
   await writeConfig(codexConfigDir, config)
 
-  if (!options?.preserveOfficialAuthOnSwitch) {
-    const restoredAuth = snapshot?.originalAuth ?? {}
-    await writeAuth(codexConfigDir, restoredAuth)
+  if (snapshot && 'originalAuth' in snapshot) {
+    const auth = await readAuth(codexConfigDir)
+    if (auth['OPENAI_API_KEY'] === LEGACY_RELAY_API_KEY) {
+      const original = snapshot.originalAuth?.['OPENAI_API_KEY']
+      if (original !== undefined && original !== LEGACY_RELAY_API_KEY) auth['OPENAI_API_KEY'] = original
+      else delete auth['OPENAI_API_KEY']
+      await writeAuth(codexConfigDir, auth, aasHome)
+    }
   }
 
   await clearRelayState(aasHome, 'codex')
+}
+
+/** Whether Codex's config sends its requests to the relay right now. */
+export async function codexUsesRelay(codexConfigDir: string): Promise<boolean> {
+  return (await readConfig(codexConfigDir))['model_provider'] === RELAY_PROVIDER_KEY
+}
+
+/**
+ * Rewrites a takeover still in place so it carries the current relay token (older
+ * versions sent none). Writes nothing when Codex is not on the relay or already
+ * sends the token. The existing snapshot is kept.
+ */
+export async function refreshRelayForCodex(aasHome: string, codexConfigDir: string): Promise<boolean> {
+  if (!(await readRelayState<CodexRelayState>(aasHome, 'codex'))) return false
+  const config = await readConfig(codexConfigDir)
+  if (config['model_provider'] !== RELAY_PROVIDER_KEY) return false
+  const relayProvider = readRecord(readRecord(config['model_providers'])?.[RELAY_PROVIDER_KEY])
+  if (readRecord(relayProvider?.['http_headers'])?.[RELAY_TOKEN_HEADER] === ensureRelayToken(aasHome)) return false
+  await enableRelayForCodex(aasHome, codexConfigDir)
+  return true
 }

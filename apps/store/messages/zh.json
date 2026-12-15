@@ -1,22 +1,869 @@
 {
   "store": {
+    "metaTitle": "商店",
+    "metaDescription": "浏览技能、MCP 服务和模型供应商，按安装量、星标和更新时间排序，点一下装进 Claude Code 或 Codex。",
     "nav": {
+      "store": "商店",
+      "client": "客户端",
+      "docs": "文档",
+      "pricing": "定价",
+      "search": "搜索",
+      "login": "登录",
+      "download": "下载",
+      "downloadLong": "下载桌面客户端",
+      "menu": "菜单",
+      "close": "关闭",
+      "main": "主导航",
+      "account": "账号菜单",
+      "dashboard": "个人面板",
+      "logout": "退出登录",
+      "language": "界面语言",
+      "skip": "跳到正文",
+      "favorites": "收藏"
+    },
+    "categories": {
+      "all": "全部",
+      "provider": "供应商",
+      "skill": "技能",
+      "mcp": "MCP"
+    },
+    "category": {
+      "provider": "供应商",
+      "skill": "技能",
+      "mcp": "MCP"
+    },
+    "sort": {
+      "label": "排序",
+      "default": "推荐",
+      "installs": "最多安装",
+      "stars": "最多星标",
+      "updated": "最近更新",
+      "name": "名称"
+    },
+    "search": {
+      "placeholder": "搜索技能、MCP、供应商",
+      "label": "搜索",
+      "loading": "正在搜索",
+      "shortcut": "按 / 聚焦搜索"
+    },
+    "filters": {
+      "category": "类别",
+      "clear": "清除筛选",
+      "title": "筛选与排序",
+      "done": "查看结果"
+    },
+    "list": {
+      "title": "商店",
+      "copied": "已复制",
+      "copyFailed": "复制失败",
+      "copyLabel": "复制 {name} 的安装命令",
+      "copiedAnnounce": "已复制安装命令：{command}",
+      "copyFailedAnnounce": "复制失败，请手动选中命令复制：{command}",
+      "emptyTitle": "没有找到匹配的包",
+      "emptyBody": "换个关键词，或清除筛选。",
+      "copyCommand": "复制命令",
+      "noInstalls": "没有安装量数据",
+      "stars": "GitHub 星标 {count}",
+      "unknownAuthor": "作者不详",
+      "loading": "正在加载包",
+      "countAll": "共 {count} 个包",
+      "countShown": "已显示 {count} 个",
+      "loadFailed": "更多的包没能加载出来。",
+      "retry": "重试",
+      "loadMore": "加载更多",
+      "loadingMore": "正在加载…",
+      "errorTitle": "目录暂时连不上",
+      "errorBody": "稍后再试。",
+      "hero": "7 万多个技能和 MCP，搜到就能装。",
+      "all": "全部",
+      "results": "「{q}」的结果",
+      "installsUnit": "安装",
+      "starsUnit": "星标"
+    },
+    "tier": {
+      "official": "官方",
+      "verified": "已验证",
+      "community": "社区"
+    },
+    "detail": {
+      "breadcrumb": "商店",
+      "expand": "展开为整页",
+      "close": "关闭详情",
+      "runsTitle": "安装内容",
+      "runCommand": "命令",
+      "runConnect": "地址",
+      "providerNote": "安装时写入接入地址，你只需补充 API Key。",
+      "specsTitle": "规格",
+      "version": "版本",
+      "compatible": "兼容",
+      "transport": "传输方式",
+      "models": "支持的模型",
+      "tags": "标签",
+      "readme": "README",
+      "content": "技能内容",
+      "notFound": "没有找到这个包",
+      "runNeeds": "需要填写",
+      "runFiles": "文件来源",
+      "runsNone": "上游没有列出安装方式，请到代码仓库查看。",
+      "localNote": "客户端自带，不需要另外下载，也不需要密钥。",
+      "repository": "代码仓库",
+      "files": "文件",
+      "fileCount": "{count} 个文件",
+      "homepage": "主页",
+      "updated": "更新于",
+      "unavailable": "这个包已从目录中下架。",
+      "deprecated": "发布者已将这个服务标为弃用。",
+      "executable": "可执行",
+      "symlink": "符号链接",
+      "moreFiles": "另有 {count} 个",
+      "upstream": "上游登记",
+      "by": "发布者",
+      "installsLabel": "安装量",
+      "starsLabel": "GitHub 星标",
+      "upstreamDoc": "摘自上游",
+      "filesTitle": "文件",
+      "breadcrumbLabel": "面包屑"
+    },
+    "lang": {
+      "zh": "中文",
+      "en": "English"
+    },
+    "install": {
+      "action": "安装",
+      "label": "在桌面客户端中安装 {name}",
+      "desktop": "在桌面客户端中安装",
+      "opening": "正在唤起…",
+      "opened": "已在客户端中打开",
+      "openedShort": "已打开",
+      "download": "下载桌面客户端",
+      "phoneNote": "在电脑上运行这条命令，或用桌面客户端安装。",
+      "noCommand": "这条记录里没有能转成安装命令的包或远程地址，请到代码仓库查看配置方法。",
+      "noteSkill": "将技能安装到 Claude Code 或 Codex。",
+      "noteMcp": "把这个服务加进 Claude Code。命令里尖括号中的占位换成你自己的值。",
+      "noteProvider": "运行 Agent Store 命令行工具。",
+      "note": "没装客户端也行，复制下面的命令。",
+      "commandTitle": "安装命令",
+      "manage": "管理",
+      "manageDesktop": "在桌面客户端中管理",
+      "manageLabel": "在桌面客户端中管理 {name}",
+      "installedHere": "已安装",
+      "installedHereTitle": "这台电脑上的桌面客户端显示已安装",
+      "installedNote": "这台电脑上已安装。点按钮在客户端里查看和管理。"
+    },
+    "notice": {
+      "label": "提示",
+      "missingTitle": "没有检测到桌面客户端",
+      "missingBody": "安装命令已复制，可以在终端里运行，或先下载桌面客户端。",
+      "copyFailedBody": "安装命令没能自动复制，请手动复制下面这条，在终端里运行，或先下载桌面客户端。",
+      "download": "下载桌面客户端",
+      "downloadAlt": "前往下载页获取桌面客户端",
+      "close": "关闭提示",
+      "noCommandBody": "打开包的详情查看安装命令，或先下载桌面客户端。"
+    },
+    "hot": {
+      "title": "热门",
+      "note": "按安装量排序",
+      "unit": "次安装"
+    },
+    "sources": {
+      "skillCount": "8,391 个技能",
+      "skillFrom": "来自 GitHub 上的技能仓库。",
+      "mcpCount": "61,815 个 MCP 服务",
+      "mcpFrom": "来自官方 MCP Registry。",
+      "providerCount": "供应商预设",
+      "providerFrom": "接入地址已填好，补上你的 API Key 就能用。",
+      "note": "数字截至 2026-11-13，目录每 6 小时更新。"
+    },
+    "supplement": {
+      "offerTitle": "在其他技能目录中查找「{q}」",
+      "offerBody": "搜索词将发送至第三方站点 {sites}。仅发送搜索词，不附带账号或其他个人信息。",
+      "offerAction": "发送并查找",
+      "searching": "正在其他技能目录中查找…",
+      "foundTitle": "其他技能目录中的结果",
+      "foundVia": "来自 {sites}",
+      "listingsNote": "以下技能尚未收录，安装方式见原站点。",
+      "viewOn": "在 {site} 查看",
+      "partial": "部分站点未响应，结果可能不全。",
+      "none": "其他技能目录中也未找到「{q}」。",
+      "unavailable": "暂时无法查询其他技能目录。",
+      "retry": "重试"
+    },
+    "favorite": {
+      "add": "收藏 {name}",
+      "remove": "取消收藏 {name}",
+      "loginBody": "登录后就能收藏。",
+      "toastLabel": "收藏",
+      "toast": {
+        "saved": "已收藏",
+        "removed": "已取消收藏",
+        "failed": "没能保存，请稍后再试。",
+        "full": "收藏已满 500 个，先移除一些。"
+      }
+    }
+  },
+  "site": {
+    "footer": {
+      "tagline": "给你的 agent 装技能和 MCP，一键装好。",
+      "product": "产品",
+      "resources": "资源",
+      "legal": "条款",
       "store": "商店",
       "docs": "文档",
       "pricing": "定价",
-      "publish": "发布",
-      "login": "登录",
-      "myHome": "我的主页",
-      "settings": "设置",
-      "theme": "主题",
-      "language": "界面语言",
-      "logout": "退出登录"
+      "download": "下载",
+      "source": "源代码",
+      "releases": "所有版本",
+      "privacy": "隐私政策",
+      "terms": "服务条款",
+      "copyright": "© 2026 Agent Store",
+      "cli": "命令行 aas",
+      "supported": "已支持 Claude Code、Codex，更多 agent 陆续加入。",
+      "client": "客户端"
     },
-    "categories": { "all": "全部", "provider": "供应商", "skill": "技能", "mcp": "MCP" },
-    "sort": { "all": "全部", "new": "最近新增", "popular": "最流行", "rating": "评分最高" },
-    "search": { "placeholder": "搜索资源、标签或描述…" },
-    "filters": { "verifiedOnly": "仅已验证" },
-    "card": { "install": "安装", "installed": "已安装" },
-    "lang": { "zh": "中文", "en": "English", "ja": "日本語", "ko": "한국어", "es": "Español" }
+    "marketing": {
+      "supLabel": "已支持的 agent",
+      "supMore": "更多即将支持",
+      "supLine": "已支持 Claude Code、Codex，更多 agent 陆续加入。",
+      "downloadFree": "免费下载",
+      "downloadMac": "下载 macOS 版",
+      "downloadWin": "下载 Windows 版",
+      "downloadLinux": "下载 Linux 版",
+      "platforms": "macOS · Windows · Linux",
+      "shotNote": "截图来自 Linux 版客户端。",
+      "cta": {
+        "title": "把配置的时间省下来。",
+        "dim": "免费下载，macOS、Windows、Linux 都有。",
+        "cap": "Pro 可选，{price} / 月起"
+      },
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "复制失败，请手动选中复制"
+    },
+    "home": {
+      "metaTitle": "Agent Store：Agent 所需，尽在于此",
+      "metaDescription": "7 万多个技能和 MCP，点一下装进你的 agent，不用再手改配置文件。已支持 Claude Code、Codex，更多 agent 陆续加入。",
+      "titleA": "Agent 所需",
+      "titleComma": "，",
+      "titleB": "尽在于此",
+      "titlePlain": "Agent 所需，尽在于此",
+      "lede": "7 万多个技能和 MCP，点一下装进你的 agent。不用再手改配置文件。",
+      "cli": "用命令行安装",
+      "allReleases": "所有版本",
+      "browse": "逛商店",
+      "demo": {
+        "title": "配置文件，交给它改。",
+        "dim": "你只管点安装。",
+        "window": "Agent Store 桌面客户端",
+        "tabsLabel": "切换演示内容",
+        "install": {
+          "name": "安装",
+          "caption": "点一下安装，兼容的 agent 同时装好。",
+          "alt": "安装确认窗口：agent-browser 装到全局，Claude Code 和 Codex 各一个开关，下面列出安装时写入的内容"
+        },
+        "mcp": {
+          "name": "MCP",
+          "caption": "每个 MCP 对哪个 agent 开着，一眼看清。停用不用删。",
+          "alt": "MCP 页：已安装的三个 MCP，每个对 Claude Code 和 Codex 各有一个开关；右侧是 Context7 的详情：按 agent 启用、API Key 和运行方式"
+        },
+        "providers": {
+          "name": "供应商",
+          "caption": "换 API 供应商，不用碰环境变量。请求经本地代理转发，逐条记下。",
+          "alt": "供应商页：本地代理运行中，Codex 的请求经它转给 OpenRouter"
+        },
+        "usage": {
+          "name": "用量",
+          "caption": "每家供应商用了多少，一眼看清。",
+          "alt": "用量页：近 7 天的费用趋势，费用、Token、请求数、成功率、模型数五项汇总，以及按供应商、模型和 agent 的明细"
+        }
+      },
+      "keys": {
+        "title": "装一次就够。",
+        "dim": "每个 agent 都能用，不用各配一遍。",
+        "more": "看客户端",
+        "click": {
+          "title": "一键安装。",
+          "body": "点一下，配置自动写好。"
+        },
+        "agents": {
+          "title": "多 agent。",
+          "body": "装一次，兼容的 agent 都生效。"
+        },
+        "toggle": {
+          "title": "随时开关。",
+          "body": "按 agent 单独启用、停用。"
+        },
+        "web": {
+          "title": "网页直装。",
+          "body": "浏览器里点安装，客户端接手。"
+        }
+      },
+      "manage": {
+        "title": "装了几十个，哪个在生效？",
+        "dim": "一个窗口，全部看见。",
+        "lede": "装过的技能、MCP 和供应商都列在客户端里。每一行对每个 agent 各有一个开关，哪个开着一眼看清。",
+        "link": "看客户端怎么管",
+        "window": "Agent Store · 技能",
+        "alt": "窄窗口里的技能页：六个已安装的技能，每个对 Claude Code 和 Codex 各有一个开关"
+      },
+      "catalog": {
+        "title": "你的 agent 用得上的，这里都有。",
+        "dim": "7 万多个技能和 MCP，每 6 小时更新。",
+        "tabsLabel": "资源类别",
+        "shelfLabel": "{kind}样本，可横向滚动",
+        "note": "截至 2026-11-13：61,815 个 MCP，8,391 个技能。",
+        "all": "看全部{kind}",
+        "empty": "目录暂时取不到，稍后再试。",
+        "unknownAuthor": "作者不详",
+        "kinds": {
+          "skill": "技能",
+          "mcp": "MCP",
+          "provider": "供应商"
+        },
+        "tabs": {
+          "skill": "技能",
+          "mcp": "MCP",
+          "provider": "供应商"
+        }
+      }
+    },
+    "client": {
+      "metaTitle": "桌面客户端",
+      "metaDescription": "点一下装好技能和 MCP，按 agent 开关，换供应商不用改环境变量。已支持 Claude Code、Codex。",
+      "title": "桌面客户端",
+      "dim": "装和管，都在这一个窗口。",
+      "lede": "点一下装好，按 agent 开关，换供应商不用改环境变量。",
+      "installGuide": "安装说明",
+      "heroWindow": "Agent Store · 技能",
+      "heroAlt": "桌面客户端的技能页：六个已安装的技能，每个对 Claude Code 和 Codex 各有一个开关",
+      "library": {
+        "title": "装一次就够。",
+        "dim": "每个 agent 各有开关。",
+        "lede": "一个技能只存一份，兼容的 agent 都从这一份读。哪个要用，就打开哪个开关。",
+        "window": "tdd · 按 agent 开关（示意）",
+        "source": "技能库里的一份",
+        "sameSource": "同一份",
+        "reads": "{tool} 从这里读",
+        "enable": "对 {tool} 启用"
+      },
+      "mcp": {
+        "title": "设置填一次。",
+        "dim": "停用不用删。",
+        "lede": "需要 API Key 的 MCP 在这里填。每个 agent 一个开关，停用只是关掉开关，设置还在。",
+        "link": "在商店里找 Context7",
+        "window": "Agent Store · MCP",
+        "alt": "MCP 页：已安装的三个 MCP，每个对 Claude Code 和 Codex 各有一个开关；右侧是 Context7 的详情：按 agent 启用、API Key 和运行方式"
+      },
+      "web": {
+        "title": "浏览器里点安装。",
+        "dim": "客户端接手。",
+        "clickTitle": "点安装",
+        "clickBody": "商店里的包都有安装按钮，点了会发出一条安装链接。",
+        "openTitle": "客户端打开",
+        "openBody": "客户端弹出确认窗口，写明发布者和类别。确认后装进兼容的 agent。",
+        "noAppTitle": "还没装客户端",
+        "noAppBody": "网页给你一条安装命令，复制到终端运行。"
+      },
+      "relay": {
+        "title": "换供应商，不用碰环境变量。",
+        "dim": "一家不可用，自动换下一家。",
+        "lede": "排好顺序，请求先发给第一家。它出错时，自动改发下一家。",
+        "plans": "Free 在前两家之间切换；Pro 不限家数，并先避开最近出错的供应商。",
+        "fail": "让第一家出错（演示）",
+        "relay": "本地代理",
+        "provider": "供应商 {x}",
+        "retry": "改发 {name}",
+        "alt": "请求从 agent 发到本地代理，再按顺序转给供应商；第一家出错时改发第二家"
+      },
+      "usage": {
+        "title": "每家用了多少。",
+        "dim": "一眼看清。",
+        "lede": "费用、Token 和请求数，按今天、近 7 天、近 30 天汇总，记在本机。",
+        "free": "Free：用量仪表盘。",
+        "pro": "Pro：预算与超支告警，用量分析与账单导出。",
+        "link": "看定价",
+        "window": "Agent Store · 用量",
+        "alt": "用量页：近 7 天的费用趋势，费用、Token、请求数、成功率、模型数五项汇总，以及按供应商、模型和 agent 的明细"
+      },
+      "faq": {
+        "title": "常见问题",
+        "agents": {
+          "q": "支持哪些 agent？",
+          "a": "已支持 Claude Code、Codex，更多 agent 陆续加入。一次安装，兼容的 agent 都会写好。"
+        },
+        "noApp": {
+          "q": "没装客户端能用吗？",
+          "a": "能。包的详情里有安装命令，复制到终端运行即可；上游没有列出安装方式的包除外。客户端自带命令行工具 aas，也能用它安装和管理。"
+        },
+        "os": {
+          "q": "支持哪些系统？",
+          "a": "macOS、Windows 和 Linux。"
+        },
+        "price": {
+          "q": "要付费吗？",
+          "a": "浏览、安装、本地代理和用量仪表盘免费。Pro 加上预算告警、用量分析、智能路由和多 Key 轮换。"
+        },
+        "update": {
+          "q": "怎么更新已安装的包？",
+          "a": "在客户端里更新，或者运行 aas update。"
+        },
+        "unsigned": {
+          "q": "为什么第一次打开会被系统拦？",
+          "a": "安装包还没有开发者签名。放行步骤在<link>下载页</link>。"
+        }
+      }
+    },
+    "docs": {
+      "metaTitle": "文档",
+      "metaDescription": "Agent Store 使用指南：安装桌面客户端、浏览与安装、本地代理、CLI 与订阅。",
+      "title": "文档",
+      "dim": "从安装到命令行，都在这里。",
+      "toc": "本页目录",
+      "read": "阅读",
+      "crumb": "位置",
+      "nav": "文档章节",
+      "prevNext": "上一篇与下一篇",
+      "prev": "上一篇",
+      "next": "下一篇",
+      "see": {
+        "skill": "看技能",
+        "mcp": "看 MCP",
+        "provider": "看供应商"
+      },
+      "articles": {
+        "install": {
+          "title": "安装客户端",
+          "card": "下载，首次打开。",
+          "lede": "下载，放行一次，开始用。"
+        },
+        "browse": {
+          "title": "浏览与安装",
+          "card": "在商店里找到它，点一下装好。",
+          "lede": "在商店里找到它，点一下装好。"
+        },
+        "relay": {
+          "title": "本地代理",
+          "card": "换供应商，出错自动换下一家。",
+          "lede": "换供应商，出错自动换下一家。"
+        },
+        "cli": {
+          "title": "命令行 aas",
+          "card": "不开客户端，也能搜索、安装、启用。",
+          "lede": "不开客户端，也能搜索、安装、启用。"
+        },
+        "plans": {
+          "title": "订阅",
+          "card": "Free 有什么，Pro 多什么。",
+          "lede": "安装和管理，免费。"
+        }
+      },
+      "sections": [
+        {
+          "id": "about",
+          "title": "什么是 Agent Store",
+          "body": "Agent Store 是 Claude Code / Codex 的「应用商店 + 本地管理客户端」。浏览器里的 Web 商店用于发现和搜索；本机的桌面客户端统一管理已安装的资源、显示用量，并运行内置的本地代理。这里可以安装三类资源：",
+          "bullets": [
+            "技能（skill）：为 Claude Code / Codex 补充的工作流与专长",
+            "MCP 服务：通过 Model Context Protocol 接入的外部工具与数据源",
+            "供应商（provider）：模型接入配置，包括你自己的 API Key 与上游地址"
+          ]
+        },
+        {
+          "id": "install",
+          "title": "安装桌面客户端",
+          "body": "在下载页获取 macOS（通用版，Apple 芯片与 Intel 都能用）、Windows 或 Linux（.deb / .rpm）桌面客户端。客户端管理本机已安装的资源、维护供应商配置、运行本地代理，并显示用量。",
+          "bullets": [
+            "当前安装包没有开发者签名，首次打开会被系统拦截，这是正常现象，文件没有损坏",
+            "macOS 提示「无法打开」「Apple 无法验证」或「已损坏」时：把 App 拖进「应用程序」，在终端运行 xattr -cr \"/Applications/Agent Store.app\"，再双击打开",
+            "Windows 提示「未知发布者」时：点「更多信息」，再点「仍要运行」",
+            "接入 Apple / Windows 代码签名之后，这些提示会消失"
+          ]
+        },
+        {
+          "id": "browse",
+          "title": "在商店里浏览与安装",
+          "body": "商店页是一张表，每行一个包，列出类别、发布者和安装量。顶部可以按类别切换、只看已验证发布者的包、按安装量 / 新增时间排序；按 / 键直接搜索。",
+          "bullets": [
+            "点一行，右侧打开详情：安装后会执行的内容、安装命令、规格和 README",
+            "「安装」先尝试唤起桌面客户端；没有检测到客户端时，复制安装命令并提示下载"
+          ]
+        },
+        {
+          "id": "where",
+          "title": "三类资源装到哪里",
+          "body": "安装会把资源下载到本机的 ~/.agent-store 目录（技能、MCP、供应商各有子目录），再按类型接入你选择的工具：技能以软链接放进各工具的技能目录，MCP 和供应商写进各工具的配置。启用资源时要指定它对哪个工具生效（Claude Code 或 Codex）。",
+          "bullets": [
+            "技能：整个技能目录只在 ~/.agent-store/skills/<slug>/ 存一份，对哪个工具启用就在它的技能目录放一个软链接：Claude Code 是 ~/.claude/skills/<名称>，Codex 是 ~/.codex/skills/<名称>",
+            "MCP：把服务条目写进工具配置，Claude Code 写入 ~/.claude.json 的 mcpServers，Codex 写入 ~/.codex/config.toml 的 mcp_servers",
+            "供应商：登记为一份可编辑的接入配置（API Key、上游地址、模型映射等），启用后经本地代理生效"
+          ]
+        },
+        {
+          "id": "relay",
+          "title": "本地代理",
+          "body": "本地代理（local）是使用供应商的核心。启用后，它把 Claude Code / Codex 的 API 地址指向本机回环端口（默认 http://127.0.0.1:18780，只监听 127.0.0.1）。请求先到本地代理，再按供应商配置转发到真正的上游。",
+          "bullets": [
+            "不用把真实 API Key 交给 CLI：代理给 CLI 的是占位令牌，真实凭证只存在本地供应商配置里，转发时由代理附加",
+            "模型映射与白名单：把请求里的模型名改写成上游支持的型号，或让某个供应商只处理白名单里的模型",
+            "用量计量：每次请求的输入 / 输出 / 缓存 Token、费用、耗时和状态码都会记下来",
+            "可以有多份监听配置，各用各的端口（默认从 18780 起，每份加 100）"
+          ],
+          "code": "# Claude Code\nANTHROPIC_BASE_URL=http://127.0.0.1:18780\n\n# Codex\nmodel_providers.\"aas-relay\".base_url = \"http://127.0.0.1:18780\""
+        },
+        {
+          "id": "levels",
+          "title": "Level 优先级与失败降级",
+          "body": "每个供应商配置有一个 Level（整数，越小越优先，默认 1）。一次请求先按 Level 从小到大挑选候选供应商，从最优先的开始尝试；某个候选失败时自动换下一个。以下情况会切到下一个候选：",
+          "bullets": [
+            "网络层错误，例如连接被拒绝、DNS 失败",
+            "上游返回 5xx",
+            "请求的模型不在这个供应商的白名单里"
+          ]
+        },
+        {
+          "id": "cli",
+          "title": "命令行",
+          "body": "不打开桌面客户端也能安装和管理：用 install 安装资源，用 enable 让它对指定工具生效，再用 sync 把已启用的资源写入工具配置。",
+          "code": "aas install <id|slug>           # 从目录安装\naas list                        # 查看已安装\naas search <query>              # 搜索目录\naas info <slug>                 # 查看资源详情\naas enable <slug> --for claude  # 对 Claude Code 启用\naas disable <slug> --for codex  # 对 Codex 停用\naas sync                        # 把已启用资源写入工具配置\naas relay start|stop|status     # 管理本地代理\naas usage --days 7              # 查看用量与费用\naas update [slug]               # 更新已安装资源"
+        },
+        {
+          "id": "usage",
+          "title": "用量仪表盘",
+          "body": "桌面客户端的概览页汇总本地代理记下的用量：消耗趋势（今日 / 近 7 天 / 近 30 天）、总费用、总 Token、总请求数与模型分布，以及本地代理的监听地址、今日请求、成功率和开关。最近的请求按应用、模型 → 供应商、耗时和状态码逐条列出。命令行用 aas usage 查看同样的汇总，可以按天数、供应商或工具过滤。"
+        },
+        {
+          "id": "pro",
+          "title": "Pro 功能",
+          "body": "订阅 Pro 解锁用量治理：",
+          "bullets": [
+            "预算与超支告警：给供应商设预算上限，接近或超出时提醒",
+            "用量分析与导出：更细的费用 / Token 分析与数据导出",
+            "智能路由：失败降级不限供应商家数，并先避开最近出错的供应商",
+            "多 Key 轮换：同一供应商配置多把 API Key，轮流使用，分散单 Key 限流"
+          ]
+        },
+        {
+          "id": "plans",
+          "title": "订阅与买断",
+          "body": "浏览、安装、本地代理和用量仪表盘对所有人免费。需要 Pro 时可以按月、按年订阅，或一次性买断：",
+          "bullets": [
+            "Free：浏览与安装资源、本地代理转发（失败降级最多两家）、用量仪表盘",
+            "Pro 月付：{monthly} / 月",
+            "Pro 年付：{yearly} / 年",
+            "终身买断：{lifetime}，一次付费，永久 Pro",
+            "取消与恢复：在个人面板的「订阅」页操作。取消后 Pro 保留到本期结束，到期前可以恢复；订单和付款记录在 Waffo 账单页查看"
+          ]
+        }
+      ]
+    },
+    "pricing": {
+      "metaTitle": "定价",
+      "metaDescription": "安装和管理免费。Pro 加上预算告警、用量分析、智能路由和多 Key 轮换。",
+      "title": "定价",
+      "dim": "安装和管理，免费。",
+      "lede": "Pro 加上预算告警、用量分析、智能路由和多 Key 轮换。",
+      "period": "计费周期",
+      "monthly": "按月",
+      "yearly": "按年",
+      "lifetime": "终身买断",
+      "note": {
+        "monthly": "按月付，随时取消",
+        "yearly": "相当于少付 2 个月",
+        "lifetime": "一次付清"
+      },
+      "per": {
+        "monthly": "/ 月",
+        "yearly": "/ 年",
+        "lifetime": "一次性"
+      },
+      "free": "Free",
+      "pro": "Pro",
+      "freePrice": "永久免费",
+      "freeSub": "不用登录。",
+      "chipTrial": "{days} 天免费试用",
+      "chipLifetime": "买断",
+      "proSub": "{days} 天后按 {price} {per} 收费，可随时取消。",
+      "lifetimeSub": "一次付款，永久 Pro。",
+      "freeFeatures": [
+        "浏览、搜索、安装全部资源",
+        "本地代理：按 Level 转发，失败自动降级（最多两家）",
+        "用量仪表盘"
+      ],
+      "proFeatures": [
+        "Free 的全部功能",
+        "预算与超支告警",
+        "用量分析与账单导出",
+        "智能路由：不限家数，先避开最近出错的供应商",
+        "多 Key 轮换：同一供应商的多把 Key 轮流使用"
+      ],
+      "lifetimeFeatures": [
+        "Pro 的全部本地功能",
+        "一次付清，永久使用",
+        "没有订阅和月费"
+      ],
+      "trial": "免费试用 {days} 天",
+      "upgrade": "直接升级 Pro",
+      "buy": "买断",
+      "working": "正在打开支付页…",
+      "failed": "没能打开支付页，请稍后再试。",
+      "current": "当前方案",
+      "manage": "管理订阅",
+      "viewPlan": "查看方案与订单",
+      "ownedSubscription": "你已订阅 {plan}，这里不能改成其他周期或买断。",
+      "ownedLifetime": "你已终身买断 Pro，不需要再订阅。",
+      "merchant": "由 Waffo 代收，价格含税。",
+      "compare": {
+        "title": "逐项对比",
+        "dim": "看清 Free 和 Pro 差在哪。",
+        "feature": "功能",
+        "yes": "有",
+        "no": "无",
+        "rows": [
+          "浏览、搜索、安装全部资源",
+          "本地代理：按 Level 转发、失败自动降级",
+          "失败降级的供应商数",
+          "用量仪表盘",
+          "预算与超支告警",
+          "用量分析与账单导出",
+          "智能路由",
+          "多 Key 轮换"
+        ],
+        "failoverFree": "2 家",
+        "failoverPro": "不限"
+      }
+    },
+    "download": {
+      "metaTitle": "下载",
+      "metaDescription": "下载 Agent Store 桌面客户端，macOS、Windows、Linux 都有，免费。",
+      "title": "下载桌面客户端",
+      "dimOs": "已为你标出 {os} 安装包。",
+      "dimAny": "macOS、Windows、Linux 都有。",
+      "lede": "免费。装好后，商店里的安装按钮直接交给它。",
+      "version": "最新版本 {version}",
+      "platformsLabel": "安装包",
+      "os": {
+        "mac": "macOS",
+        "win": "Windows",
+        "linux": "Linux"
+      },
+      "detail": {
+        "mac": "通用版，Apple 芯片和 Intel 都能用",
+        "win": "64 位（x64）",
+        "linux": "x86_64"
+      },
+      "kind": {
+        "dmg": "磁盘映像",
+        "exe": "安装程序",
+        "msi": "MSI 安装包",
+        "deb": "Debian / Ubuntu",
+        "rpm": "Fedora / openSUSE",
+        "appimage": "其他发行版，免安装"
+      },
+      "recommended": "推荐",
+      "unavailable": "暂时读不到最新版本的文件列表，下面的按钮会跳到最新版本的安装包。",
+      "unsigned": "安装包还没有开发者签名，首次打开会被系统拦一次。",
+      "unsignedLink": "看放行步骤",
+      "firstRun": {
+        "title": "首次打开",
+        "dim": "系统拦一次，放行即可。",
+        "macTitle": "提示「无法打开」或「已损坏」",
+        "macBody": "把 App 拖进「应用程序」，在终端运行这条命令，再打开。",
+        "winTitle": "提示「未知发布者」",
+        "winBody": "点「更多信息」，再点「仍要运行」。",
+        "linuxTitle": "不会拦截",
+        "linuxBody": "Debian / Ubuntu 运行 <code>sudo apt install ./文件名.deb</code>，Fedora 运行 <code>sudo dnf install ./文件名.rpm</code>。",
+        "linuxAppImage": "AppImage：<code>chmod +x 文件名.AppImage</code> 后直接运行。",
+        "copyName": "放行命令"
+      },
+      "releases": {
+        "title": "所有版本",
+        "dim": "更新说明也在那里。",
+        "body": "客户端自带命令行工具 <code>aas</code>。",
+        "link": "在 GitHub 上看"
+      },
+      "next": {
+        "title": "装好之后",
+        "body": "回商店点安装，客户端会接手。",
+        "store": "去商店",
+        "docs": "阅读文档",
+        "client": "看客户端"
+      }
+    },
+    "dashboard": {
+      "metaTitle": "个人面板",
+      "title": "个人面板",
+      "tabs": "个人面板分区",
+      "tab": {
+        "account": "账户",
+        "subscription": "订阅",
+        "favorites": "收藏"
+      },
+      "gateTitle": "请先登录",
+      "gateBody": "账户、订阅和收藏都在这里。",
+      "home": "回到首页",
+      "name": "名称",
+      "email": "邮箱",
+      "signIn": "登录方式",
+      "plan": "当前方案",
+      "planUnknown": "暂时查不到",
+      "view": "查看",
+      "logoutTitle": "退出",
+      "logoutBody": "退出后，收藏和订阅仍在账号里。",
+      "logout": "退出登录",
+      "planError": "暂时查不到订阅状态。稍后刷新再看。",
+      "status": {
+        "active": "生效中",
+        "trialing": "试用中",
+        "canceling": "到期后取消",
+        "canceled": "已取消",
+        "past_due": "付款未成功"
+      },
+      "line": {
+        "renews": "{date} 自动续费。",
+        "renewsUndated": "到期自动续费。",
+        "lifetime": "终身买断，没有续费。",
+        "canceling": "Pro 保留到 {date}，之后回到 Free，不再扣款。",
+        "cancelingUndated": "Pro 保留到本期结束，之后回到 Free，不再扣款。",
+        "canceled": "订阅已于 {date} 结束，现在是 Free。",
+        "canceledUndated": "订阅已结束，现在是 Free。",
+        "pastDue": "最近一次续费没有扣款成功，Pro 已暂停。付款情况在 Waffo 账单页查看。"
+      },
+      "cancel": "取消订阅",
+      "resume": "恢复订阅",
+      "resubscribe": "重新订阅",
+      "portal": "查看订单与付款",
+      "portalNote": "订单、订阅和付款记录由 Waffo 保管，在它的账单页查看。",
+      "working": {
+        "cancel": "正在取消…",
+        "resume": "正在恢复…",
+        "portal": "正在打开…"
+      },
+      "failed": {
+        "cancel": "没能取消订阅，请稍后刷新查看。",
+        "resume": "没能恢复订阅，请稍后刷新查看。",
+        "portal": "没能打开 Waffo 账单页，请稍后再试。"
+      },
+      "done": {
+        "cancel": "已设为到期后取消。",
+        "resume": "订阅已恢复。"
+      },
+      "confirm": {
+        "title": "取消订阅？",
+        "happens": "Pro 保留到 {date}，之后回到 Free，不再自动续费。",
+        "happensUndated": "Pro 保留到本期结束，之后回到 Free，不再自动续费。",
+        "notHappens": "取消不会退回已付的费用；到期前随时可以恢复。",
+        "keep": "保留 Pro",
+        "confirm": "确认取消",
+        "close": "关闭"
+      },
+      "retry": "重试",
+      "loading": "正在加载",
+      "perks": "Pro 包含",
+      "billing": "账单",
+      "merchant": "代收方",
+      "freeBody": "安装和管理都能用。Pro 加上预算告警、用量分析、智能路由和多 Key 轮换。",
+      "upgrade": "升级 Pro",
+      "favCount": "{count} 个",
+      "favEmptyTitle": "还没有收藏",
+      "favEmptyBody": "在商店里点心形按钮。",
+      "favEmptyAction": "去商店",
+      "favView": "查看",
+      "favViewLabel": "查看 {name}",
+      "favRemove": "移除",
+      "favRemoveLabel": "从收藏移除 {name}",
+      "favGone": "目录里已没有这个条目",
+      "favError": "暂时查不到收藏。稍后刷新再看。"
+    },
+    "login": {
+      "title": "登录 Agent Store",
+      "body": "登录后可以收藏，也可以订阅 Pro。",
+      "github": "用 GitHub 登录",
+      "google": "用 Google 登录",
+      "consent": "继续即表示同意<terms>服务条款</terms>和<privacy>隐私政策</privacy>。",
+      "close": "关闭",
+      "failed": "登录没有完成，请再试一次。"
+    },
+    "auth": {
+      "signingIn": "正在登录…",
+      "home": "回到首页",
+      "desktop": {
+        "working": "正在处理…",
+        "noToken": "没有拿到登录令牌",
+        "noTokenHint": "回到客户端，重新点一次登录。",
+        "returning": "登录成功，正在返回客户端",
+        "returningHint": "浏览器没有自动打开客户端时，点下面的按钮。",
+        "openApp": "打开 Agent Store"
+      },
+      "device": {
+        "home": "回到首页",
+        "loading": {
+          "title": "正在读取登录请求…"
+        },
+        "working": {
+          "title": "正在处理…"
+        },
+        "signIn": {
+          "title": "登录以连接桌面客户端",
+          "body": "登录后确认客户端显示的代码，客户端随即完成登录。",
+          "github": "使用 GitHub 登录",
+          "google": "使用 Google 登录"
+        },
+        "confirm": {
+          "title": "允许桌面客户端登录？",
+          "body": "Agent Store 客户端请求以 {email} 登录。",
+          "codeLabel": "登录代码",
+          "check": "先确认客户端里显示的是同一组代码。不是你发起的，请点拒绝。",
+          "allow": "允许",
+          "deny": "拒绝"
+        },
+        "approved": {
+          "title": "已允许",
+          "body": "回到客户端，它会自动完成登录。这个页面可以关掉。"
+        },
+        "denied": {
+          "title": "已拒绝",
+          "body": "客户端不会登录。要登录，回到客户端重新开始。"
+        },
+        "expired": {
+          "title": "登录请求已过期",
+          "body": "代码 10 分钟内有效。回到客户端重新登录。"
+        },
+        "used": {
+          "title": "这个登录请求已经处理过",
+          "body": "每组代码只能用一次。要再次登录，回到客户端重新开始。"
+        },
+        "otherAccount": {
+          "title": "这个登录请求属于另一个账号",
+          "body": "它已由另一个账号打开，这里不能批准。回到客户端重新登录。"
+        },
+        "invalid": {
+          "title": "没有找到这个登录请求",
+          "body": "链接可能不完整。回到客户端重新登录。"
+        },
+        "failed": {
+          "title": "没能完成",
+          "body": "请稍后再试，或回到客户端重新登录。"
+        }
+      }
+    },
+    "legal": {
+      "updated": "最后更新：{date}",
+      "zhOnly": "本页目前只有中文版本。",
+      "home": "回到首页"
+    },
+    "notFound": {
+      "metaTitle": "页面不存在",
+      "title": "没有这一页",
+      "body": "地址可能写错了，或者页面已经移走。搜一下你要找的包。",
+      "store": "去商店",
+      "home": "回到首页",
+      "search": "搜索技能、MCP、供应商",
+      "submit": "搜索"
+    },
+    "error": {
+      "title": "页面出错了",
+      "body": "加载这一页时出了问题。可以重试一次；如果还不行，稍后再来。",
+      "retry": "重试",
+      "home": "回到首页"
+    }
   }
 }

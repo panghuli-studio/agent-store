@@ -1,5 +1,6 @@
-import type { Item, Publisher } from '@as/types'
+import type { ExternalSite, ResourceDetail, ResourceKind, ResourceSummary, SearchSupplementResponse } from '@as/types'
 import { StoreClient } from '@as/sdk'
+import type { StoreQuery } from './resource'
 
 // Web store and CLI share one catalog source: the standalone apps/api server.
 // Point at it via API_URL (set in dev/Makefile and production config); fall back
@@ -10,63 +11,49 @@ const API_URL =
 // revalidate: 300s balances catalog freshness against serving stale-but-cached data
 // (via Next's Data Cache) when the API server is briefly unreachable.
 const client = new StoreClient(API_URL, { fetchInit: { next: { revalidate: 300 } } as RequestInit })
+// The supplement endpoint holds a request up to 10 s while a lookup runs.
+const live = new StoreClient(API_URL, { fetchInit: { cache: 'no-store' }, timeoutMs: 15_000 })
+const probe = new StoreClient(API_URL, { fetchInit: { next: { revalidate: 300 } } as RequestInit, timeoutMs: 3_000 })
 
-export interface GetItemsOptions {
-  category?: 'provider' | 'skill' | 'mcp' | null
-  q?: string
-  sort?: 'downloads' | 'created' | 'rating'
-}
+export const PAGE_SIZE = 50
 
-export async function getItems(options: GetItemsOptions = {}): Promise<Item[]> {
-  const { category, q, sort = 'downloads' } = options
-  const { data } = await client.getItems({
-    category: category ?? undefined,
-    q,
-    // The API sorts by downloads or created; rating is sorted in memory below.
-    sort: sort === 'created' ? 'created' : 'downloads',
-    limit: 100,
+export type ListOutcome =
+  | { ok: true; resources: ResourceSummary[]; nextOffset: number | null }
+  | { ok: false; error: string }
+
+export async function listResources(query: StoreQuery, offset = 0, limit = PAGE_SIZE): Promise<ListOutcome> {
+  const { data, error } = await client.listResources({
+    kind: query.kind ?? undefined,
+    q: query.q,
+    sort: query.sort,
+    limit,
+    offset,
   })
-  const items = data ?? []
-  if (sort === 'rating') return items.slice().sort((a, b) => b.rating - a.rating)
-  return items
+  if (!data) return { ok: false, error }
+  return { ok: true, resources: data.resources, nextOffset: data.nextOffset }
 }
 
-// Feature the best packages, not just the most-downloaded: weight publisher tier
-// and the review quality score, with (dampened) downloads as a tiebreaker.
-const TIER_WEIGHT: Record<string, number> = { official: 100, verified: 60, community: 0 }
-
-function featuredScore(item: Item): number {
-  return (
-    (TIER_WEIGHT[item.publisher.tier] ?? 0) +
-    (item.review?.quality ?? 0) * 10 +
-    Math.log10((item.downloads ?? 0) + 1) * 5 -
-    (item.review?.risk === 'medium' ? 20 : 0)
-  )
+/** Null when the id does not exist; throws on any other failure so the error page shows. */
+export async function getResource(id: string): Promise<ResourceDetail | null> {
+  const result = await client.getResource(id)
+  if (result.data) return result.data
+  if (result.status === 404) return null
+  throw new Error(`Catalog unavailable: ${result.error}`)
 }
 
-export async function getFeaturedItems(): Promise<Item[]> {
-  const { data } = await client.getItems({ sort: 'downloads', limit: 100 })
-  const items = data ?? []
-  return items
-    .slice()
-    .sort((a, b) => featuredScore(b) - featuredScore(a))
-    .slice(0, 6)
+/**
+ * The skill directories this deployment sends a looked-up query to; empty when the
+ * supplement is off or the API cannot say. Asked with an empty query, which the API
+ * never sends anywhere.
+ */
+export async function supplementSources(): Promise<ExternalSite[]> {
+  const { data } = await probe.searchSupplement({ q: '' })
+  if (!data || data.status === 'disabled') return []
+  return Array.isArray(data.sources) ? data.sources : []
 }
 
-export async function getItemVersions(slug: string) {
-  const { data } = await client.getVersions(slug)
-  return data ?? []
-}
-
-export async function getItemBySlug(slug: string): Promise<Item | null> {
-  const { data } = await client.getItemBySlug(slug)
-  return data ?? null
-}
-
-export async function getPublisherWithItems(
-  slug: string
-): Promise<{ publisher: Publisher; items: Item[] } | null> {
-  const { data } = await client.getPublisher(slug)
-  if (!data?.publisher) return null
-  return { publisher: data.publisher, items: data.items ?? [] }
+/** Starts or joins a lookup on other skill directories; only after the visitor agreed to send the query. */
+export async function searchSupplement(q: string, kind: ResourceKind | null, wait: number): Promise<SearchSupplementResponse | null> {
+  const { data } = await live.searchSupplement({ q, kind: kind ?? undefined, wait })
+  return data
 }

@@ -1,0 +1,68 @@
+name: unit
+
+# Type-check, lint and unit-test only the packages a change touches, plus the
+# packages that depend on them (turbo's `...[ref]` filter). apps/api's tests run
+# against a temporary app.db and need no service.
+on:
+  pull_request:
+    paths: &paths
+      - 'apps/**'
+      - 'packages/**'
+      - 'scripts/security/**'
+      - 'test/glib-security/**'
+      - '!**/*.md'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/unit.yml'
+  push:
+    branches: [main]
+    paths: *paths
+
+concurrency:
+  group: unit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Affected packages
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          filters=(--filter="...[$BASE]")
+          # apps/api's app-db test runs the store's app.db opener under Node, but
+          # turbo only sees package dependencies.
+          if git diff --name-only "$BASE" HEAD -- apps/store/lib/app-db.ts | grep -q .; then
+            filters+=(--filter=@as/api)
+          fi
+          pnpm turbo run type-check lint test "${filters[@]}" --continue
+
+  glib-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libglib2.0-dev
+      - run: python3 scripts/security/vendor-glib.py --check
+      - run: cargo test --manifest-path test/glib-security/Cargo.toml --locked --release

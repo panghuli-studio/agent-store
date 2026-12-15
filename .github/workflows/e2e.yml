@@ -1,17 +1,74 @@
 name: e2e
 
-# Real-agent end-to-end tests. The GitHub runner is already an isolated VM, so
-# these run directly (no Docker): install packages through the `as` CLI, then
-# drive real Claude Code and Codex and assert they actually use the skill + MCP.
-# deploy-store is gated on this workflow succeeding (see deploy-store.yml).
+# Deterministic CLI acceptance gates PRs. Real-agent model calls require explicit dispatch.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_real_models:
+        description: Authorize real paid Claude Code and Codex acceptance
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+
+  acceptance:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/accept.yml
+
   e2e:
+    needs: [changes, acceptance]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Required deterministic acceptance passed
+        env:
+          CLASSIFIED: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          ACCEPTANCE: ${{ needs.acceptance.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          test "$CLASSIFIED" = success
+          if [ "$CODE" = true ] || [ "$EVENT" = workflow_dispatch ]; then
+            test "$ACCEPTANCE" = success
+          else
+            test "$ACCEPTANCE" = skipped
+          fi
+
+  real-agents:
+    needs: acceptance
+    if: github.event_name == 'workflow_dispatch' && inputs.run_real_models
+    timeout-minutes: 20
+    concurrency:
+      group: agent-store-paid-model-acceptance
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,12 +87,16 @@ jobs:
       - run: pnpm --filter=@as/client-core run build
 
       # The two agent CLIs under test + the fixture MCP server's deps.
+      # Right after a codex release npm can install it without its platform
+      # binary ("Missing optional dependency @openai/codex"); fail here, not in
+      # the agent checks.
       - run: npm install -g @anthropic-ai/claude-code @openai/codex
+      - run: claude --version && codex --version
       - run: cd test/e2e/fixtures && npm install --no-audit --no-fund
 
       # Provider creds — each a 3-line base-url / api-key / model config.
-      # The codex endpoint (code.ylsagi.com/codex) only serves OpenAI models, so
-      # E2E_PROVIDER_CODEX must specify a gpt-* model, not a claude model.
+      # E2E_PROVIDER_CODEX must name a gpt-* model the relay serves through the
+      # Responses API.
       - name: Write provider configs
         run: |
           mkdir -p test/provider

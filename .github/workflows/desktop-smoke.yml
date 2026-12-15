@@ -1,0 +1,167 @@
+name: desktop-smoke
+
+# Builds the macOS and Windows desktop bundles the way release.yml does (no upload) and
+# runs test/desktop-smoke/ on them: install, launch, the bundled aas sidecar, and
+# agent-store:// links handed over by the OS. Linux is covered by desktop-shots.
+# release.yml calls this before it publishes installers.
+on:
+  pull_request:
+    paths:
+      - 'apps/cli-gui/**'
+      - 'apps/cli/**'
+      - 'apps/client-core/**'
+      - 'packages/**'
+      - 'test/desktop-smoke/**'
+      - '!test/desktop-smoke/**/*.md'
+      - '.github/workflows/desktop-smoke.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build and test
+        required: true
+        type: string
+
+concurrency:
+  group: desktop-smoke-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Keep host, targets and args in step with release.yml's matrix.
+          - host: macos-latest
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            sidecar-targets: aarch64-apple-darwin x86_64-apple-darwin
+            tauri-args: --target universal-apple-darwin
+          - host: windows-latest
+            rust-targets: ''
+            sidecar-targets: ''
+            tauri-args: ''
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.98.1
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/cli-gui/src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build workspace libraries
+        run: pnpm exec turbo build --filter=@as/client-core
+
+      - name: Build sidecar
+        shell: bash
+        env:
+          SIDECAR_TARGETS: ${{ matrix.sidecar-targets }}
+        run: pnpm --filter @as/cli-gui build:sidecar
+
+      - name: Build frontend
+        run: pnpm --filter @as/cli-gui build
+
+      # The release's tauri-action call without a tag: it builds and bundles, uploads nothing.
+      # No signing secrets here, so the macOS bundle is the unsigned one releases ship today.
+      - name: Build bundles
+        uses: tauri-apps/tauri-action@v0
+        env:
+          RUSTUP_TOOLCHAIN: 1.98.1
+        with:
+          projectPath: apps/cli-gui
+          args: ${{ matrix.tauri-args }}
+
+      # The live catalog the installs use is only reachable on the tailnet (home-lab svc:agent-store).
+      - uses: tailscale/github-action@v4
+        timeout-minutes: 10
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:agent-store-ci
+
+      # On macOS the action points the whole system DNS at 100.100.100.100
+      # (tailscale/github-action#315). This tailnet is IPv6-only (home-lab policy:
+      # disable-ipv4), so that address has no route: every lookup fails, the runner loses the
+      # Actions service, steps stop reporting and the job sits until its timeout. Give DNS back
+      # to the runner and pin the service's tailnet IPv6 address in /etc/hosts: with no global
+      # IPv6 on the runner, macOS hands apps only the A record, the IPv4 VIP, which has no
+      # route here either.
+      - name: Pin the catalog's tailnet address (macOS)
+        if: runner.os == 'macOS'
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          sudo networksetup -setdnsservers Ethernet Empty
+          sudo networksetup -setsearchdomains Ethernet Empty
+          host=agent-store.tail1eafd1.ts.net
+          v6=$(dig +short +time=5 +tries=3 AAAA "$host" @fd7a:115c:a1e0::53 | grep '^fd7a:' | head -1)
+          [ -n "$v6" ] || { echo "MagicDNS gave no tailnet AAAA for $host" >&2; exit 1; }
+          echo "$v6 $host" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
+          dscacheutil -q host -a name github.com | grep -q ip_address
+
+      - name: Catalog answers over the tailnet (macOS)
+        if: runner.os == 'macOS'
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          url='https://agent-store.tail1eafd1.ts.net/api/resources?limit=1'
+          status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url") || true
+          echo "$status $url"
+          if [ "$status" != 200 ]; then
+            tailscale status || true
+            curl -v --max-time 15 -o /dev/null "$url" 2>&1 | grep '^\*' || true
+            sudo tail -30 "$HOME/tailscaled.log" || true
+            exit 1
+          fi
+
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        timeout-minutes: 15
+        shell: bash
+        env:
+          OUT: ${{ github.workspace }}/out
+        run: bash test/desktop-smoke/macos.sh
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        shell: pwsh
+        env:
+          OUT: ${{ github.workspace }}\out
+        run: ./test/desktop-smoke/windows.ps1
+
+      - name: Result
+        if: always()
+        shell: bash
+        run: cat out/result.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-smoke-${{ runner.os }}
+          path: out/
+          retention-days: 14

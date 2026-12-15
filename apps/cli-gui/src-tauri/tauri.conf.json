@@ -1,7 +1,7 @@
 {
   "$schema": "../../../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Agent Store CLI",
-  "version": "0.1.0",
+  "productName": "Agent Store",
+  "version": "0.4.0",
   "identifier": "com.aas.cli-gui",
   "build": {
     "frontendDist": "../dist",
@@ -12,7 +12,7 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "Agent Store CLI",
+        "title": "Agent Store",
         "width": 1200,
         "height": 764,
         "resizable": true,
@@ -35,7 +35,13 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/as"],
+    "externalBin": ["binaries/aas"],
+    "shortDescription": "Desktop client for Agent Store: install and manage skills, MCP servers and model providers for Claude Code and Codex",
+    "linux": {
+      "deb": { "conflicts": ["agent-store-cli"], "replaces": ["agent-store-cli"] },
+      "rpm": { "obsoletes": ["agent-store-cli"] }
+    },
+    "macOS": { "signingIdentity": "-" },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

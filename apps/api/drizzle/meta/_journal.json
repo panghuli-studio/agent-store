@@ -1,12 +1,40 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "sqlite",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1783661185227,
+      "version": "6",
+      "when": 1794541147119,
       "tag": "0000_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1794588426136,
+      "tag": "0001_search_supplement",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1794700000000,
+      "tag": "0002_subscription_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1794700000001,
+      "tag": "0003_favorites",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1794700000002,
+      "tag": "0004_device_code",
       "breakpoints": true
     }
   ]

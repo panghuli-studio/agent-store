@@ -19,12 +19,18 @@
   "dependencies": {
     "@as/sdk": "workspace:*",
     "@as/types": "workspace:*",
+    "@decimalturn/toml-patch": "^3.3.2",
     "@iarna/toml": "^2.2.5",
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.1.0",
+    "proper-lockfile": "^4.1.2",
+    "read-cmd-shim": "^7.0.1",
+    "write-file-atomic": "^8.0.0"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/js-yaml": "^4.0.9",
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/write-file-atomic": "^4.0.3",
     "typescript": "^5.4.0"
   }
 }

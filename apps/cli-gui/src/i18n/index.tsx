@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { messages, type Locale, LOCALES } from './messages'
 
 export type { Locale }
@@ -8,17 +8,18 @@ export { LOCALES }
 export const LOCALE_NAMES: Record<Locale, string> = {
   zh: '中文',
   en: 'English',
-  ja: '日本語',
-  ko: '한국어',
-  es: 'Español',
 }
 
 const STORAGE_KEY = 'as-locale'
+
+// Languages the client used to offer (#95); a saved choice of one of them now reads as English.
+const DROPPED_LOCALES = ['ja', 'ko', 'es']
 
 function readStored(): Locale | null {
   try {
     const v = localStorage.getItem(STORAGE_KEY)
     if (v && (LOCALES as readonly string[]).includes(v)) return v as Locale
+    if (v && DROPPED_LOCALES.includes(v)) return 'en'
   } catch {
     /* localStorage unavailable */
   }
@@ -73,6 +74,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     (key: string) => resolve(messages[locale], key) ?? resolve(messages.zh, key) ?? key,
     [locale]
   )
+
+  useEffect(() => {
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'
+  }, [locale])
 
   return <I18nContext.Provider value={{ locale, setLocale, t }}>{children}</I18nContext.Provider>
 }

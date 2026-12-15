@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'bun:test'
 import { StoreClient } from '../client'
-import type { Item } from '@as/types'
 
 describe('StoreClient constructor', () => {
   test('uses provided baseUrl', () => {
@@ -19,121 +18,17 @@ describe('StoreClient constructor', () => {
   })
 })
 
-// Minimal valid Item fixture for mocking
-const fakeItem: Item = {
-  id: 'item-1',
-  slug: 'test-provider',
-  name: 'Test Provider',
-  description: 'A test provider',
-
-
-  category: 'provider',
-  version: '1.0.0',
-  publisher: {
-    id: 'pub-1',
-    slug: 'test-publisher',
-    name: 'Test Publisher',
-    avatarUrl: 'https://example.com/avatar.png',
-    tier: 'official',
-  },
-  compatibleWith: ['claude'],
-  tags: ['ai'],
-  downloads: 100,
-  rating: 0,
-  status: 'published',
-  installHook: { steps: [] },
-  createdAt: '2026-06-18T00:00:00Z',
-  updatedAt: '2026-06-18T00:00:00Z',
-  configSchema: {},
-  supportedModels: ['gpt-4o'],
-}
-
-describe('StoreClient.getItems', () => {
-  test('calls GET /api/items and returns items on success', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async (url: RequestInfo | URL) => {
-      expect(String(url)).toBe('http://localhost:3000/api/items')
-      return new Response(JSON.stringify({ items: [fakeItem] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
-
-    const client = new StoreClient()
-    const result = await client.getItems()
-    expect(result.error).toBeNull()
-    expect(result.data).toHaveLength(1)
-    expect(result.data![0].slug).toBe('test-provider')
-
-    globalThis.fetch = originalFetch
-  })
-
-  test('appends query params when provided', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async (url: RequestInfo | URL) => {
-      const u = new URL(String(url))
-      expect(u.searchParams.get('category')).toBe('provider')
-      expect(u.searchParams.get('q')).toBe('gpt')
-      expect(u.searchParams.get('limit')).toBe('5')
-      expect(u.searchParams.get('offset')).toBe('10')
-      expect(u.searchParams.get('sort')).toBe('created')
-      return new Response(JSON.stringify({ items: [] }), { status: 200 })
-    }
-
-    const client = new StoreClient()
-    await client.getItems({ category: 'provider', q: 'gpt', limit: 5, offset: 10, sort: 'created' })
-
-    globalThis.fetch = originalFetch
-  })
-
-  test('returns error string on non-200 response', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async () =>
-      new Response(JSON.stringify({ error: 'Failed to fetch items' }), { status: 500 })
-
-    const client = new StoreClient()
-    const result = await client.getItems()
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('Failed to fetch items')
-
-    globalThis.fetch = originalFetch
-  })
-
-  test('returns error string on network failure', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async () => { throw new Error('Network error') }
-
-    const client = new StoreClient()
-    const result = await client.getItems()
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('Network error')
-
-    globalThis.fetch = originalFetch
-  })
-
-  test('returns error when response has no items field', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async () =>
-      new Response(JSON.stringify({}), { status: 200 })
-
-    const client = new StoreClient()
-    const result = await client.getItems()
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('No items in response')
-
-    globalThis.fetch = originalFetch
-  })
-
+describe('StoreClient fetch options', () => {
   test('merges a passed fetchInit (e.g. custom header) into the fetch call', async () => {
     const originalFetch = globalThis.fetch
     let capturedInit: RequestInit | undefined
     globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
       capturedInit = init
-      return new Response(JSON.stringify({ items: [] }), { status: 200 })
+      return new Response(JSON.stringify({ resources: [], nextOffset: null }), { status: 200 })
     }) as typeof fetch
 
     const client = new StoreClient('http://localhost:3000', { fetchInit: { headers: { 'X-Test': 'yes' } } })
-    await client.getItems()
+    await client.listResources()
     expect((capturedInit?.headers as Record<string, string> | undefined)?.['X-Test']).toBe('yes')
 
     globalThis.fetch = originalFetch
@@ -147,113 +42,9 @@ describe('StoreClient.getItems', () => {
       })) as typeof fetch
 
     const client = new StoreClient('http://localhost:3000', { timeoutMs: 10 })
-    const result = await client.getItems()
+    const result = await client.listResources()
     expect(result.data).toBeNull()
     expect(result.error).toBeTruthy()
-
-    globalThis.fetch = originalFetch
-  })
-})
-
-describe('StoreClient.getItemBySlug', () => {
-  test('calls GET /api/items/:slug and returns item on success', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async (url: RequestInfo | URL) => {
-      expect(String(url)).toBe('http://localhost:3000/api/items/test-provider')
-      return new Response(JSON.stringify({ item: fakeItem }), { status: 200 })
-    }
-
-    const client = new StoreClient()
-    const result = await client.getItemBySlug('test-provider')
-    expect(result.error).toBeNull()
-    expect(result.data?.slug).toBe('test-provider')
-
-    globalThis.fetch = originalFetch
-  })
-
-  test('returns error string on 404', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async () =>
-      new Response(JSON.stringify({ error: 'Not found' }), { status: 404 })
-
-    const client = new StoreClient()
-    const result = await client.getItemBySlug('no-such-slug')
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('Not found')
-
-    globalThis.fetch = originalFetch
-  })
-})
-
-import type { Publisher } from '@as/types'
-
-const fakePublisher: Publisher = {
-  id: 'pub-1',
-  slug: 'openai',
-  name: 'OpenAI',
-  avatarUrl: 'https://example.com/avatar.png',
-  tier: 'official',
-}
-
-describe('StoreClient.getPublisher', () => {
-  test('calls GET /api/publishers/:slug and returns publisher + items', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async (url: RequestInfo | URL) => {
-      expect(String(url)).toBe('http://localhost:3000/api/publishers/openai')
-      return new Response(
-        JSON.stringify({ publisher: fakePublisher, items: [fakeItem] }),
-        { status: 200 }
-      )
-    }
-
-    const client = new StoreClient()
-    const result = await client.getPublisher('openai')
-    expect(result.error).toBeNull()
-    expect(result.data?.publisher.slug).toBe('openai')
-    expect(result.data?.items).toHaveLength(1)
-
-    globalThis.fetch = originalFetch
-  })
-
-  test('returns error on 404', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async () =>
-      new Response(JSON.stringify({ error: 'Not found' }), { status: 404 })
-
-    const client = new StoreClient()
-    const result = await client.getPublisher('no-such-publisher')
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('Not found')
-
-    globalThis.fetch = originalFetch
-  })
-})
-
-describe('StoreClient.getMyItems', () => {
-  test('sends the bearer token to GET /api/me/items and returns items', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(url)).toBe('http://localhost:3000/api/me/items')
-      expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer tok-1')
-      return new Response(JSON.stringify({ items: [fakeItem] }), { status: 200 })
-    }
-
-    const client = new StoreClient()
-    const result = await client.getMyItems('tok-1')
-    expect(result.error).toBeNull()
-    expect(result.data).toHaveLength(1)
-
-    globalThis.fetch = originalFetch
-  })
-
-  test('returns error on 401', async () => {
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = async () => new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 })
-
-    const client = new StoreClient()
-    const result = await client.getMyItems('bad')
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('Unauthorized')
 
     globalThis.fetch = originalFetch
   })
@@ -316,6 +107,174 @@ describe('StoreClient.createCheckout', () => {
     expect(result.data).toBeNull()
     expect(result.error).toBe('Billing not configured')
 
+    globalThis.fetch = originalFetch
+  })
+})
+
+describe('StoreClient resources', () => {
+  function stub(handler: (url: string) => Response) {
+    const original = globalThis.fetch
+    const seen: string[] = []
+    globalThis.fetch = (async (url: RequestInfo | URL) => {
+      seen.push(String(url))
+      return handler(String(url))
+    }) as typeof fetch
+    return { seen, restore: () => (globalThis.fetch = original) }
+  }
+
+  test('listResources passes kind, q, sort, limit and offset to /api/resources', async () => {
+    const f = stub(() => Response.json({ resources: [], nextOffset: 40 }))
+    const result = await new StoreClient('https://s.example').listResources({ kind: 'mcp', q: ' git ', sort: 'installs', limit: 20, offset: 20 })
+    f.restore()
+    expect(f.seen[0]).toBe('https://s.example/api/resources?kind=mcp&q=git&sort=installs&limit=20&offset=20')
+    expect(result).toEqual({ data: { resources: [], nextOffset: 40 }, error: null })
+  })
+
+  test('listResources leaves out the default sort and a zero offset', async () => {
+    const f = stub(() => Response.json({ resources: [], nextOffset: null }))
+    await new StoreClient('https://s.example').listResources({ sort: 'default', offset: 0 })
+    f.restore()
+    expect(f.seen[0]).toBe('https://s.example/api/resources')
+  })
+
+  test('listResources reports the HTTP status of an error', async () => {
+    const f = stub(() => Response.json({ error: 'Catalog not loaded yet' }, { status: 503 }))
+    const result = await new StoreClient('https://s.example').listResources()
+    f.restore()
+    expect(result).toEqual({ data: null, error: 'Catalog not loaded yet', status: 503 })
+  })
+
+  test('getResource encodes each segment of the id and keeps the slashes', async () => {
+    const f = stub(() => Response.json({ resource: { id: 'github:o/r/s' } }))
+    const result = await new StoreClient('https://s.example').getResource('github:o/r/s')
+    f.restore()
+    expect(f.seen[0]).toBe('https://s.example/api/resources/github%3Ao/r/s')
+    expect(result.data?.id).toBe('github:o/r/s')
+  })
+
+  test('getResource returns status 404 for a missing id', async () => {
+    const f = stub(() => Response.json({ error: 'Not found' }, { status: 404 }))
+    const result = await new StoreClient('https://s.example').getResource('builtin:none')
+    f.restore()
+    expect(result).toEqual({ data: null, error: 'Not found', status: 404 })
+  })
+})
+
+describe('StoreClient.searchSupplement', () => {
+  test('sends the trimmed query, kind and wait, and returns the supplement', async () => {
+    const originalFetch = globalThis.fetch
+    const body = { status: 'found', reason: 'no_results', resources: [], listings: [], partial: false, retryAfterSeconds: null }
+    globalThis.fetch = async (url: RequestInfo | URL) => {
+      expect(String(url)).toBe('http://localhost:3000/api/search/supplement?q=terraform+plan&kind=skill&wait=5')
+      return new Response(JSON.stringify(body), { status: 200 })
+    }
+
+    const result = await new StoreClient().searchSupplement({ q: ' terraform plan ', kind: 'skill', wait: 5 })
+    expect(result.data).toEqual(body)
+
+    globalThis.fetch = originalFetch
+  })
+
+  test('a body that is not a supplement is an error', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = async () => new Response(JSON.stringify({ resources: [] }), { status: 200 })
+
+    const result = await new StoreClient().searchSupplement({ q: 'terraform' })
+    expect(result.data).toBeNull()
+    expect(result.error).toBe('Malformed supplement response')
+
+    globalThis.fetch = originalFetch
+  })
+})
+
+describe('StoreClient favorites', () => {
+  test('listFavorites sends the token and returns the list', async () => {
+    const originalFetch = globalThis.fetch
+    let seen: { url: string; auth?: string } | undefined
+    globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      seen = { url: String(url), auth: (init?.headers as Record<string, string>)['Authorization'] }
+      return new Response(JSON.stringify({ favorites: [{ id: 'github:a/b/c', createdAt: '2026-11-14T00:00:00.000Z', resource: null }] }))
+    }) as typeof fetch
+    const result = await new StoreClient('https://api.example').listFavorites('jwt')
+    globalThis.fetch = originalFetch
+    expect(seen).toEqual({ url: 'https://api.example/api/me/favorites', auth: 'Bearer jwt' })
+    expect(result.data?.favorites[0]?.id).toBe('github:a/b/c')
+  })
+
+  test('setFavorite PUTs to add and DELETEs to remove, encoding each id segment', async () => {
+    const originalFetch = globalThis.fetch
+    const calls: string[] = []
+    globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(`${init?.method} ${String(url)}`)
+      return new Response(JSON.stringify({ favorited: init?.method === 'PUT' }))
+    }) as typeof fetch
+    const client = new StoreClient('https://api.example')
+    const on = await client.setFavorite('jwt', 'mcp-registry:io.github.x/y z', true)
+    const off = await client.setFavorite('jwt', 'mcp-registry:io.github.x/y z', false)
+    globalThis.fetch = originalFetch
+    expect(calls).toEqual([
+      'PUT https://api.example/api/me/favorites/mcp-registry%3Aio.github.x/y%20z',
+      'DELETE https://api.example/api/me/favorites/mcp-registry%3Aio.github.x/y%20z',
+    ])
+    expect(on.data?.favorited).toBe(true)
+    expect(off.data?.favorited).toBe(false)
+  })
+
+  test('an HTTP error keeps its status', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 })) as typeof fetch
+    const result = await new StoreClient('https://api.example').setFavorite('jwt', 'github:a/b/c', true)
+    globalThis.fetch = originalFetch
+    expect(result).toEqual({ data: null, error: 'Unauthorized', status: 401 })
+  })
+})
+
+describe('StoreClient subscription methods', () => {
+  const originalFetch = globalThis.fetch
+  const active = { plan: 'pro', status: 'active', period: 'monthly', currentPeriodEnd: '2026-12-01' } as const
+  let seen: { url: string; method?: string; auth?: string }[] = []
+
+  function answer(status: number, body: unknown) {
+    seen = []
+    globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      seen.push({ url: String(url), method: init?.method, auth: (init?.headers as Record<string, string>)['Authorization'] })
+      return new Response(JSON.stringify(body), { status })
+    }) as typeof fetch
+  }
+
+  test('getMySubscription reads the subscription, null included', async () => {
+    answer(200, { subscription: active })
+    expect((await new StoreClient().getMySubscription('tok-1')).data).toEqual({ subscription: active })
+    expect(seen).toEqual([{ url: 'http://localhost:3000/api/me/subscription', method: 'GET', auth: 'Bearer tok-1' }])
+
+    answer(200, { subscription: null })
+    expect((await new StoreClient().getMySubscription('tok-1')).data).toEqual({ subscription: null })
+    globalThis.fetch = originalFetch
+  })
+
+  test('cancel, resume and the portal link post to their endpoints', async () => {
+    const client = new StoreClient()
+    answer(200, { subscription: { ...active, status: 'canceling' } })
+    expect((await client.cancelSubscription('tok-1')).data?.subscription.status).toBe('canceling')
+    expect(seen[0]).toEqual({ url: 'http://localhost:3000/api/me/subscription/cancel', method: 'POST', auth: 'Bearer tok-1' })
+
+    answer(200, { subscription: active })
+    expect((await client.resumeSubscription('tok-1')).data?.subscription.status).toBe('active')
+    expect(seen[0]?.url).toBe('http://localhost:3000/api/me/subscription/resume')
+
+    answer(200, { portalUrl: 'https://pancake.waffo.ai/consumer/portal/store/STO_1#token=t' })
+    expect((await client.openBillingPortal('tok-1')).data).toEqual({ portalUrl: 'https://pancake.waffo.ai/consumer/portal/store/STO_1#token=t' })
+    expect(seen[0]?.url).toBe('http://localhost:3000/api/me/subscription/portal')
+    globalThis.fetch = originalFetch
+  })
+
+  test('an error keeps the server message and the HTTP status', async () => {
+    answer(409, { error: 'Subscription cannot be canceled' })
+    const result = await new StoreClient().cancelSubscription('tok-1')
+    expect(result).toEqual({ data: null, error: 'Subscription cannot be canceled', status: 409 })
+
+    answer(200, {})
+    expect((await new StoreClient().openBillingPortal('tok-1')).error).toBe('Unexpected response')
     globalThis.fetch = originalFetch
   })
 })

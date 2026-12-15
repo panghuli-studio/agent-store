@@ -1,230 +1,315 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth/server'
+import { getLocale, getTranslations } from 'next-intl/server'
+import { Check, CreditCard, Heart, User } from 'lucide-react'
 import { StoreClient } from '@as/sdk'
-import type { Item, Plan } from '@as/types'
-import { CATEGORY_META, formatDownloads } from '@/lib/item-meta'
-import { UpgradeProButton } from '@/components/UpgradeProButton'
+import type { FavoriteEntry, MySubscription, Plan } from '@as/types'
+import { apiToken, formatDate, loadSubscription, statusLine } from '@/lib/subscription'
+import { auth } from '@/lib/auth/server'
+import { enabledLoginProviders } from '@/lib/auth/providers'
+import { LoginGate } from '@/components/LoginGate'
+import { BillingPortalButton, SubscriptionActions } from '@/components/SubscriptionActions'
+import { SubscriptionSkeleton } from '@/components/SubscriptionSkeleton'
+import { KindTile } from '@/components/KindTile'
+import { RemoveFavoriteButton } from '@/components/Favorites'
+import { resourceHref } from '@/lib/resource'
 
-// All catalog/publisher data goes through the standalone API server.
 const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:3001'
 
-const STATUS_META: Record<Item['status'], { label: string; color: string; soft: string }> = {
-  published: { label: '已发布', color: 'var(--green)', soft: 'var(--green-soft)' },
-  pending: { label: '审核中', color: 'var(--amber)', soft: 'rgba(240, 179, 74, 0.14)' },
-  rejected: { label: '未通过', color: 'var(--red)', soft: 'rgba(243, 103, 95, 0.14)' },
+const PLAN_LABEL: Record<Plan, string> = { free: 'Free', pro: 'Pro', team: 'Team' }
+const PROVIDER_LABEL: Record<string, string> = { github: 'GitHub', google: 'Google' }
+const TABS = [
+  { id: 'account', icon: User },
+  { id: 'subscription', icon: CreditCard },
+  { id: 'favorites', icon: Heart },
+] as const
+type Tab = (typeof TABS)[number]['id']
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('site.dashboard')
+  return { title: t('metaTitle'), robots: { index: false } }
 }
 
-const PLAN_META: Record<Plan, { label: string; premium: boolean }> = {
-  free: { label: 'Free', premium: false },
-  pro: { label: 'Pro', premium: true },
-  team: { label: 'Team', premium: true },
+async function loadPlan(token: string | null): Promise<Plan | null> {
+  if (!token) return null
+  try {
+    const result = await new StoreClient(API_URL).getMyEntitlements(token)
+    return result.data?.plan ?? null
+  } catch {
+    return null
+  }
 }
 
-function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+async function loadFavorites(token: string | null): Promise<FavoriteEntry[] | null> {
+  if (!token) return null
+  try {
+    const result = await new StoreClient(API_URL).listFavorites(token)
+    return result.data?.favorites ?? null
+  } catch {
+    return null
+  }
+}
+
+type T = (key: string, values?: Record<string, string | number>) => string
+
+function FavoritesCard({ favorites, t, ts }: { favorites: FavoriteEntry[] | null; t: T; ts: T }) {
+  if (!favorites) {
+    return (
+      <section className="card" role="status">
+        <h2 className="dash-h">{t('tab.favorites')}</h2>
+        <p className="text-[15px] text-fg-2">{t('favError')}</p>
+      </section>
+    )
+  }
   return (
-    <div
-      className="rounded-2xl border border-store-border p-[18px]"
-      style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.028), transparent 42%), var(--panel)' }}
-    >
-      <div className="text-[11.5px] font-medium uppercase tracking-wider text-store-text-3">{label}</div>
-      <div className="mt-2 font-mono text-[26px] font-bold leading-none tracking-tight text-store-text">{value}</div>
-      {hint && <div className="mt-1.5 text-[11.5px] text-store-text-3">{hint}</div>}
-    </div>
+    <section className="card">
+      <h2 className="dash-h">
+        {t('tab.favorites')}
+        <span className="label font-normal">{t('favCount', { count: favorites.length })}</span>
+      </h2>
+      {favorites.length === 0 ? (
+        <div className="grid justify-items-center gap-2 px-4 py-10 text-center">
+          <p className="text-[17px] font-bold">{t('favEmptyTitle')}</p>
+          <p className="text-[15px] text-fg-2">{t('favEmptyBody')}</p>
+          <Link href="/store" className="btn btn-primary btn-sm mt-3">
+            {t('favEmptyAction')}
+          </Link>
+        </div>
+      ) : (
+        <ul className="fav-list">
+          {favorites.map(({ id, resource: r }) => (
+            <li key={id} data-kind={r?.kind}>
+              {r ? <KindTile kind={r.kind} /> : <span aria-hidden className="kind-tile opacity-40" />}
+              <div className="min-w-0">
+                <p className="truncate font-bold">{r?.name ?? id}</p>
+                <p className="flex min-w-0 items-center gap-2 text-[12.5px] text-fg-3">
+                  {r ? (
+                    <>
+                      <span className="kind">{ts(`category.${r.kind}`)}</span>
+                      <span className="truncate">{r.author?.name ?? ts('list.unknownAuthor')}</span>
+                    </>
+                  ) : (
+                    <span>{t('favGone')}</span>
+                  )}
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                {r && (
+                  <Link href={resourceHref(r)} className="btn" aria-label={t('favViewLabel', { name: r.name })}>
+                    {t('favView')}
+                  </Link>
+                )}
+                <RemoveFavoriteButton id={id} name={r?.name ?? id} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
-export default async function DashboardPage() {
-  const { data: sessionData } = await auth().getSession()
-  const user = sessionData?.user
-  if (!user) redirect('/')
+async function loadSignInMethods(h: Headers): Promise<string[]> {
+  try {
+    const accounts = await auth().api.listUserAccounts({ headers: h })
+    return [...new Set(accounts.map((a) => PROVIDER_LABEL[a.providerId] ?? a.providerId))]
+  } catch {
+    return []
+  }
+}
 
-  const githubUsername = user.name ?? undefined
-  if (!githubUsername) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <h1 className="mb-4 text-2xl font-semibold text-store-text">我的仪表盘</h1>
-        <div className="flex h-32 items-center justify-center rounded-xl border border-store-border bg-store-panel">
-          <p className="text-store-text-3">未在你的资料中找到 GitHub 用户名，请退出后重新登录。</p>
+function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
+  return (
+    <dl className="kv">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
         </div>
-      </main>
+      ))}
+    </dl>
+  )
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; state?: string }>
+}) {
+  const h = await headers()
+  const t = await getTranslations('site.dashboard')
+  const session = await auth()
+    .api.getSession({ headers: h })
+    .catch(() => null)
+  const user = session?.user
+
+  if (!user) {
+    return (
+      <section className="page-hero">
+        <div className="wrap">
+          <LoginGate providers={enabledLoginProviders()} />
+        </div>
+      </section>
     )
   }
 
-  const avatarUrl = user.image ?? undefined
-  const email = user.email ?? ''
-  const initial = (githubUsername || email || 'U').charAt(0).toUpperCase()
-
-  // Fetch this publisher's submissions and plan via the API server, authenticated
-  // with the Neon Auth JWT (the API resolves the publisher from the token). Pull
-  // the JWT from the same-origin proxy's /token endpoint, forwarding our cookie.
-  const h = await headers()
-  const host = h.get('host')
-  const proto = h.get('x-forwarded-proto') ?? 'http'
-  let token: string | undefined
-  try {
-    const tokRes = await fetch(`${proto}://${host}/api/auth/token`, {
-      headers: { cookie: h.get('cookie') ?? '' },
-    })
-    if (tokRes.ok) token = ((await tokRes.json()) as { token?: string }).token
-  } catch {
-    token = undefined
-  }
-  const client = new StoreClient(API_URL)
-  const [itemsResult, entResult] = token
-    ? await Promise.all([client.getMyItems(token), client.getMyEntitlements(token)])
-    : [{ data: [] as Item[], error: null }, { data: null, error: null }]
-
-  const items: Item[] = itemsResult.data ?? []
-  const plan: Plan = entResult.data?.plan ?? 'free'
-  const planMeta = PLAN_META[plan]
-
-  const totalItems = items.length
-  const totalDownloads = items.reduce((sum, it) => sum + it.downloads, 0)
-  const pendingCount = items.filter((it) => it.status === 'pending').length
-  const publishedCount = items.filter((it) => it.status === 'published').length
+  const { tab: rawTab, state } = await searchParams
+  const tab: Tab = TABS.find((x) => x.id === rawTab)?.id ?? 'account'
+  const token = await apiToken(h)
+  const [plan, methods, subscription, favorites, ts] = await Promise.all([
+    loadPlan(token),
+    loadSignInMethods(h),
+    tab === 'subscription' ? loadSubscription(token) : null,
+    tab === 'favorites' ? loadFavorites(token) : null,
+    getTranslations('store'),
+  ])
+  const tp = await getTranslations('site.pricing')
+  const locale = await getLocale()
+  const displayName = user.username || user.name || user.email
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Account + subscription header */}
-      <section
-        className="mb-6 flex flex-col gap-4 rounded-2xl border border-store-border p-5 sm:flex-row sm:items-center"
-        style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.028), transparent 42%), var(--panel)' }}
-      >
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={avatarUrl}
-            alt={githubUsername}
-            className="h-14 w-14 shrink-0 rounded-full border border-store-border object-cover"
-          />
-        ) : (
-          <div
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-[18px] font-bold text-white"
-            style={{ background: 'linear-gradient(135deg, #7c82ff, #b06ad9)' }}
-          >
-            {initial}
-          </div>
-        )}
+    <section className="page-hero">
+      <div className="wrap">
+        <h1 className="h1 mb-9">
+          {t('title')}
+          <span className="dim">
+            {displayName}
+            {plan && ` · ${PLAN_LABEL[plan]}`}
+          </span>
+        </h1>
+        <div className="dash">
+          <nav aria-label={t('tabs')} className="dash-tabs">
+            {TABS.map(({ id, icon: Icon }) => (
+              <Link key={id} href={`/dashboard?tab=${id}`} aria-current={id === tab ? 'page' : undefined}>
+                <Icon size={17} aria-hidden />
+                {t(`tab.${id}`)}
+              </Link>
+            ))}
+          </nav>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate font-mono text-[18px] font-bold tracking-tight text-store-text">
-              {githubUsername}
-            </h1>
-            <span
-              className="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold"
-              style={
-                planMeta.premium
-                  ? { background: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent)' }
-                  : { background: 'var(--panel-2)', color: 'var(--text-2)', borderColor: 'var(--border-strong)' }
-              }
-            >
-              {planMeta.label}
-            </span>
+          <div className="grid min-w-0 content-start gap-4">
+            {tab === 'favorites' ? (
+              <FavoritesCard favorites={favorites} t={t} ts={ts} />
+            ) : tab === 'account' ? (
+              <>
+                <section className="card">
+                  <h2 className="dash-h">{t('tab.account')}</h2>
+                  <Rows
+                    rows={[
+                      [t('name'), displayName],
+                      ...(user.email ? ([[t('email'), user.email]] as [string, string][]) : []),
+                      ...(methods.length ? ([[t('signIn'), methods.join(' · ')]] as [string, string][]) : []),
+                      [
+                        t('plan'),
+                        <>
+                          {plan ? PLAN_LABEL[plan] : t('planUnknown')}
+                          <Link href="/dashboard?tab=subscription" className="link ml-3 text-fg-2">
+                            {t('view')}
+                          </Link>
+                        </>,
+                      ],
+                    ]}
+                  />
+                </section>
+                <section className="card">
+                  <h2 className="dash-h">{t('logoutTitle')}</h2>
+                  <p className="mb-3.5 text-[15px] text-fg-2">{t('logoutBody')}</p>
+                  <a href="/auth/logout" className="btn">
+                    {t('logout')}
+                  </a>
+                </section>
+              </>
+            ) : state === 'loading' ? (
+              <SubscriptionSkeleton label={t('loading')} />
+            ) : subscription === undefined || state === 'error' ? (
+              <section className="card" role="alert">
+                <h2 className="dash-h">{t('plan')}</h2>
+                <p className="mb-4 text-[15px] text-fg-2">{t('planError')}</p>
+                <a href="/dashboard?tab=subscription" className="btn btn-sm">
+                  {t('retry')}
+                </a>
+              </section>
+            ) : subscription === null ? (
+              <section className="card">
+                <h2 className="dash-h">{t('plan')}</h2>
+                <p className="plan-big">Free</p>
+                <p className="mb-4 mt-1.5 text-[15px] text-fg-2">{t('freeBody')}</p>
+                <Link href="/pricing" className="btn btn-primary">
+                  {t('upgrade')}
+                </Link>
+              </section>
+            ) : (
+              <SubscriptionPanel
+                subscription={subscription}
+                endDate={formatDate(subscription.currentPeriodEnd, locale)}
+                t={t}
+                tp={tp}
+              />
+            )}
           </div>
-          {email && <p className="mt-0.5 truncate text-[12.5px] text-store-text-3">{email}</p>}
         </div>
-
-        {plan === 'free' ? (
-          <div className="flex flex-col items-start gap-1 sm:items-end">
-            <UpgradeProButton />
-            <span className="text-[11px] text-store-text-3">解锁高级用量分析、智能路由与多密钥轮换</span>
-          </div>
-        ) : (
-          <span className="text-[12px] font-medium text-store-green">Pro 权益已生效</span>
-        )}
-      </section>
-
-      {/* Overview stat tiles */}
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="我的资源" value={String(totalItems)} hint="全部提交" />
-        <StatTile label="总下载量" value={formatDownloads(totalDownloads)} hint="所有已发布资源" />
-        <StatTile label="待审核" value={String(pendingCount)} hint="等待人工审核" />
-        <StatTile label="已发布" value={String(publishedCount)} hint="正在商店展示" />
       </div>
+    </section>
+  )
+}
 
-      {/* My submissions */}
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-medium uppercase tracking-wider text-store-text-2">我的提交</h2>
-        <Link
-          href="/store?publish=1"
-          className="rounded-lg bg-store-accent px-4 py-2 text-[12.5px] font-semibold text-white hover:brightness-110"
-        >
-          发布资源
-        </Link>
-      </div>
+type Translate = { (key: string, values?: Record<string, string>): string; raw(key: string): unknown }
 
-      {items.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-store-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b border-store-border bg-store-panel">
-                <th className="px-4 py-3 text-left font-medium text-store-text-2">名称</th>
-                <th className="px-4 py-3 text-left font-medium text-store-text-2">类型</th>
-                <th className="px-4 py-3 text-left font-medium text-store-text-2">版本</th>
-                <th className="px-4 py-3 text-right font-medium text-store-text-2">下载量</th>
-                <th className="px-4 py-3 text-right font-medium text-store-text-2">评分</th>
-                <th className="px-4 py-3 text-left font-medium text-store-text-2">状态</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => {
-                const cat = CATEGORY_META[item.category]
-                const status = STATUS_META[item.status] ?? STATUS_META.pending
-                return (
-                  <tr key={item.id} className="border-b border-store-border bg-store-panel-2 last:border-0">
-                    <td className="px-4 py-3 font-mono font-medium text-store-text">{item.name}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className="inline-flex items-center rounded-md px-2 py-[3px] text-[10.5px] font-bold"
-                        style={{ background: cat.soft, color: cat.color }}
-                      >
-                        {cat.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-store-text-2">{item.version}</td>
-                    <td className="px-4 py-3 text-right font-mono text-store-text-2">
-                      ↓ {formatDownloads(item.downloads)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-store-text-2">
-                      {item.rating > 0 ? <span className="text-store-star">★ {item.rating.toFixed(1)}</span> : '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
-                        style={{ background: status.soft, color: status.color, borderColor: status.color }}
-                      >
-                        {status.label}
-                      </span>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-store-border-strong bg-store-panel px-6 py-14 text-center">
-          <div
-            className="flex h-12 w-12 items-center justify-center rounded-2xl text-[22px]"
-            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-          >
-            +
-          </div>
-          <p className="text-[14px] font-medium text-store-text">还没有任何提交</p>
-          <p className="max-w-sm text-[12.5px] text-store-text-3">
-            发布你的第一个供应商、技能或 MCP，让社区在 Agent Store 中发现并安装它。
-          </p>
-          <Link
-            href="/store?publish=1"
-            className="mt-1 rounded-lg bg-store-accent px-4 py-2 text-[12.5px] font-semibold text-white hover:brightness-110"
-          >
-            发布第一个资源
+function SubscriptionPanel({
+  subscription: sub,
+  endDate,
+  t,
+  tp,
+}: {
+  subscription: MySubscription
+  endDate: string | null
+  t: Translate
+  tp: Translate
+}) {
+  const ended = sub.status === 'canceled'
+  const name = `${PLAN_LABEL[sub.plan]}${sub.period ? ` · ${tp(sub.period)}` : ''}`
+  const cancelable = (sub.status === 'active' || sub.status === 'trialing') && sub.period !== 'lifetime'
+  return (
+    <>
+      <section className={ended ? 'card' : 'card plan-card'}>
+        <h2 className="dash-h">
+          {t('plan')}
+          <span className={sub.status === 'canceling' || sub.status === 'past_due' ? 'chip chip-warn' : 'chip'}>
+            {t(`status.${sub.status}`)}
+          </span>
+        </h2>
+        <p className="plan-big">{name}</p>
+        <p className="mb-4 mt-1.5 text-[15px] text-fg-2">{statusLine(sub, endDate, t)}</p>
+        {ended ? (
+          <Link href="/pricing" className="btn btn-primary">
+            {t('resubscribe')}
           </Link>
-        </div>
+        ) : cancelable ? (
+          <SubscriptionActions mode="cancel" endDate={endDate} />
+        ) : sub.status === 'canceling' ? (
+          <SubscriptionActions mode="resume" endDate={endDate} />
+        ) : null}
+      </section>
+      {!ended && (
+        <section className="card">
+          <h2 className="dash-h">{t('perks')}</h2>
+          <ul className="featlist">
+            {(tp.raw('proFeatures') as string[]).map((f) => (
+              <li key={f}>
+                <Check size={18} aria-hidden />
+                {f}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-    </main>
+      <section className="card">
+        <h2 className="dash-h">{t('billing')}</h2>
+        <Rows rows={[[t('merchant'), 'Waffo']]} />
+        <p className="mt-1 text-sm text-fg-3">{t('portalNote')}</p>
+        <BillingPortalButton />
+      </section>
+    </>
   )
 }

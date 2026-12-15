@@ -1,19 +1,33 @@
 name: Release desktop app
 
-# Build the Tauri desktop app for macOS (Apple Silicon + Intel) and Windows,
+# Build the Tauri desktop app for macOS (Apple Silicon + Intel), Windows and Linux,
 # then publish the installers to a GitHub Release. Triggered by pushing a
-# version tag (e.g. `v0.1.0`), or manually via the Actions tab.
+# version tag (e.g. `v0.1.0`), or manually with an existing tag to rebuild
+# and re-attach its installers (assets with the same name are replaced).
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build and attach installers to (e.g. v0.2.0)
+        required: true
 
 permissions:
   contents: write
 
 jobs:
+  # The macOS and Windows bundles are started and exercised before anything is published.
+  smoke:
+    uses: ./.github/workflows/desktop-smoke.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+    # desktop-smoke joins the tailnet with TS_OAUTH_* to reach the test catalog.
+    secrets: inherit
+
   release:
+    needs: smoke
     strategy:
       fail-fast: false
       matrix:
@@ -28,23 +42,39 @@ jobs:
             rust-targets: ''
             sidecar-targets: ''
             tauri-args: ''
+          # 22.04 keeps the glibc floor low enough for older distros. The AppImage
+          # is built in its own step below (bundle-appimage.sh): tauri's AppImage
+          # bundler corrupts the bun-compiled sidecar.
+          - host: ubuntu-22.04
+            rust-targets: ''
+            sidecar-targets: ''
+            tauri-args: --bundles deb,rpm
 
     runs-on: ${{ matrix.host }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
 
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22 # pnpm 11.5 requires Node >= 22.13 (node:sqlite)
+          node-version: 22
           cache: pnpm
 
       - uses: oven-sh/setup-bun@v2
 
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: 1.98.1
           targets: ${{ matrix.rust-targets }}
 
       - uses: swatinem/rust-cache@v2
@@ -59,7 +89,7 @@ jobs:
       - name: Build workspace libraries
         run: pnpm exec turbo build --filter=@as/client-core
 
-      # Compile the `as` CLI into the sidecar binary Tauri bundles (binaries/as-<triple>).
+      # Compile the `aas` CLI into the sidecar binary Tauri bundles (binaries/aas-<triple>).
       # On macOS this builds both arch slices for the universal bundle.
       - name: Build sidecar
         shell: bash
@@ -71,38 +101,49 @@ jobs:
       - name: Build frontend
         run: pnpm --filter @as/cli-gui build
 
-      - name: Build and publish release
-        uses: tauri-apps/tauri-action@v0
+      # The Tauri bundler treats an empty APPLE_CERTIFICATE as set and fails the
+      # bundle, so only export the signing secrets that are actually set. Once an
+      # Apple Developer account's secrets are added, signing turns on unchanged.
+      - name: Export Apple signing secrets that are set
+        if: runner.os == 'macOS'
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Pin the toolchain so tauri's universal target detection sees both arch targets.
-          RUSTUP_TOOLCHAIN: stable
-          # macOS Developer ID signing + notarization. Left empty until an Apple
-          # Developer account is approved and these secrets are added — while empty,
-          # tauri-action produces the current unsigned build. Once set, it signs and
-          # notarizes automatically with no further changes.
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for k in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!k}" ]; then
+              { echo "$k<<__APPLE_EOF__"; echo "${!k}"; echo "__APPLE_EOF__"; } >> "$GITHUB_ENV"
+            fi
+          done
+
+      - name: Build and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Pin the toolchain so tauri's universal target detection sees both arch targets.
+          RUSTUP_TOOLCHAIN: 1.98.1
         with:
           projectPath: apps/cli-gui
           args: ${{ matrix.tauri-args }}
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Agent Store CLI ${{ github.ref_name }}'
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: 'Agent Store ${{ inputs.tag || github.ref_name }}'
           releaseBody: |
             桌面客户端安装包。
 
             - macOS: `.dmg`（universal，同时支持 Apple 芯片与 Intel）
             - Windows: `.msi` / `-setup.exe`
+            - Linux (x86_64): `.deb`（Debian / Ubuntu）/ `.rpm`（Fedora / openSUSE）/ `.AppImage`（其他发行版，`chmod +x` 后直接运行）
 
             当前为**未签名**构建，首次打开会被系统拦截 —— 属正常现象，**并非文件损坏**：
 
             - **macOS** 若提示「已损坏，无法打开」：把 App 拖入「应用程序」，然后在终端执行
               ```
-              xattr -cr "/Applications/Agent Store CLI.app"
+              xattr -cr "/Applications/Agent Store.app"
               ```
               再双击打开即可。（这种情况下右键「打开」通常无效，需用上面的命令去除隔离标记。）
             - **Windows** 若提示「未知发布者」：点「更多信息」→「仍要运行」。
@@ -110,3 +151,17 @@ jobs:
             正式的 Apple Developer ID 签名 + 公证（及 Windows 代码签名）接入后，这些提示会消失。
           releaseDraft: false
           prerelease: false
+
+      - name: Build and upload the AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          pnpm --filter @as/cli-gui bundle:appimage
+          src=$(ls apps/cli-gui/src-tauri/target/release/bundle/appimage/*.AppImage)
+          # The same name GitHub gives the deb and rpm (spaces become dots).
+          asset="$RUNNER_TEMP/$(basename "$src" | tr ' ' .)"
+          cp "$src" "$asset"
+          gh release upload "$TAG" "$asset" --clobber

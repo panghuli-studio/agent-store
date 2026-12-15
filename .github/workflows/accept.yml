@@ -1,0 +1,51 @@
+name: accept
+
+# Recognition + lifecycle acceptance for global Skills/MCP management
+# (docs/global-skills-mcp.md §6, `--isolated`): installs probe packages through
+# the real `as` CLI into temp homes and asks Claude Code and Codex what they
+# loaded. No model credentials are needed.
+#
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  accept-isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter=@as/types run build
+      - run: pnpm --filter=@as/sdk run build
+      - run: pnpm --filter=@as/client-core run build
+      - run: npm install -g @anthropic-ai/claude-code @openai/codex
+      - run: pnpm --filter=@as/client-core exec tsc -p ../../scripts/accept-global/tsconfig.json
+      - run: bun test scripts/accept-global
+      - name: accept-global --isolated
+        id: accept
+        run: |
+          set -o pipefail
+          bun scripts/accept-global.ts --isolated > accept-result.json
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### accept-global --isolated: ${{ steps.accept.outcome }}"
+            echo '```json'
+            jq '{identity, result, counts, failed: [.. | objects | select(.status? == "FAIL") | "\(.section): \(.name)"]}' accept-result.json || cat accept-result.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accept-result
+          path: accept-result.json

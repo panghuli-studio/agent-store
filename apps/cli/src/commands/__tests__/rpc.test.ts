@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test'
-import { runRpc } from '../rpc'
+import { runRpc, readFirstLine } from '../rpc'
 import type { Engine } from '@as/types'
 
 function makeEngine(overrides?: Partial<Engine>): Engine {
@@ -28,8 +28,6 @@ function makeEngine(overrides?: Partial<Engine>): Engine {
     getEntitlements: async () => ({ plan: 'free', advancedUsageAnalytics: false, smartRouting: false, keyRotation: false }),
     syncEntitlement: async () => ({ plan: 'pro', advancedUsageAnalytics: true, smartRouting: true, keyRotation: true }),
     createCheckout: async () => ({ checkoutUrl: 'https://pay.example/cs_1' }),
-    getReviews: async () => [],
-    getVersions: async () => [],
     clearEntitlement: async () => ({ plan: 'free', advancedUsageAnalytics: false, smartRouting: false, keyRotation: false }),
     exportUsage: async () => '/tmp/exports/usage.csv',
     ...overrides,
@@ -43,6 +41,17 @@ test('runRpc calls install with parsed JSON args and prints ok:true', async () =
   const parsed = JSON.parse(lines[0])
   expect(parsed.ok).toBe(true)
   expect(parsed.data.slug).toBe('openai-provider')
+})
+
+test('runRpc passes install options through', async () => {
+  let got: unknown
+  const install = async (_slug: string, options?: unknown) => {
+    got = options
+    return { slug: 's', version: '1', installedAt: '' }
+  }
+  const code = await runRpc(makeEngine({ install } as Partial<Engine>), ['install', '["s", {"force": true, "target": "codex"}]'], () => {})
+  expect(code).toBe(0)
+  expect(got).toEqual({ force: true, target: 'codex' })
 })
 
 test('runRpc calls enable with two positional args', async () => {
@@ -123,6 +132,21 @@ test('runRpc calls duplicateProvider with the slug and returns the new slug', as
   expect(parsed.data.newSlug).toBe('openai-provider-copy')
 })
 
+test('runRpc passes the localized copy name to duplicateProvider', async () => {
+  let received: unknown[] = []
+  const duplicateProvider = async (...args: unknown[]) => {
+    received = args
+    return { newSlug: 'openai-provider-copy' }
+  }
+  const code = await runRpc(
+    makeEngine({ duplicateProvider: duplicateProvider as Engine['duplicateProvider'] }),
+    ['duplicateProvider', '["openai-provider","OpenAI copy"]'],
+    () => {}
+  )
+  expect(code).toBe(0)
+  expect(received).toEqual(['openai-provider', 'OpenAI copy'])
+})
+
 test('runRpc calls getUsageSummary and returns its rows', async () => {
   const rows = [{ date: '2026-07-05', providerSlug: 'yls', target: 'claude', model: 'claude-sonnet-4-5', requestCount: 3, successCount: 3, unpricedRequestCount: 0, inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0.01 }]
   const getUsageSummary = async () => rows
@@ -144,4 +168,107 @@ test('listLocalConfigs dispatches to engine.listLocalConfigs', async () => {
   expect(code).toBe(0)
   expect(calls).toEqual([[]])
   expect(JSON.parse(lines[0]).data).toEqual([])
+})
+
+test('doctor reads the paths from the environment and reports no findings for an empty home', async () => {
+  const { mkdtempSync } = await import('fs')
+  const { tmpdir } = await import('os')
+  const { join } = await import('path')
+  const root = mkdtempSync(join(tmpdir(), 'rpc-doctor-'))
+  const saved = { AS_HOME: process.env['AS_HOME'], CLAUDE_CONFIG_DIR: process.env['CLAUDE_CONFIG_DIR'], CODEX_HOME: process.env['CODEX_HOME'] }
+  process.env['AS_HOME'] = join(root, 'as')
+  process.env['CLAUDE_CONFIG_DIR'] = join(root, 'claude')
+  process.env['CODEX_HOME'] = join(root, 'codex')
+  try {
+    const lines: string[] = []
+    const code = await runRpc(makeEngine(), ['doctor'], s => lines.push(s))
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0])).toEqual({ ok: true, data: [] })
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  }
+})
+
+test('runRpc reads the JSON arguments from stdin when the argument is -', async () => {
+  let got: unknown[] = []
+  const setProjectEnv = async (...a: unknown[]) => { got = a }
+  const lines: string[] = []
+  const code = await runRpc(
+    makeEngine({ setProjectEnv } as unknown as Partial<Engine>),
+    ['setProjectEnv', '-'],
+    s => lines.push(s),
+    async () => '["p1","API_KEY","sk-secret"]'
+  )
+  expect(code).toBe(0)
+  expect(got).toEqual(['p1', 'API_KEY', 'sk-secret'])
+  expect(JSON.parse(lines[0]).ok).toBe(true)
+})
+
+test('runRpc does not read stdin when the arguments are on the command line', async () => {
+  let read = false
+  const code = await runRpc(makeEngine(), ['install', '["openai-provider"]'], () => {}, async () => { read = true; return '[]' })
+  expect(code).toBe(0)
+  expect(read).toBe(false)
+})
+
+test('runRpc returns ok:false for invalid JSON on stdin', async () => {
+  const lines: string[] = []
+  const code = await runRpc(makeEngine(), ['install', '-'], s => lines.push(s), async () => 'not-json')
+  expect(code).toBe(1)
+  expect(JSON.parse(lines[0]).error).toBe('Invalid JSON arguments')
+})
+
+test('readFirstLine returns the first line without waiting for the end of input', async () => {
+  async function* open() {
+    yield new TextEncoder().encode('["a",')
+    yield '"b"]\n'
+    await new Promise(() => {})
+  }
+  expect(await readFirstLine(open())).toBe('["a","b"]')
+})
+
+test('readFirstLine joins a multi-byte character split across chunks', async () => {
+  const bytes = new TextEncoder().encode('["密钥"]\r\n')
+  async function* chunks() {
+    yield bytes.slice(0, 4)
+    yield bytes.slice(4)
+  }
+  expect(await readFirstLine(chunks())).toBe('["密钥"]')
+})
+
+test('readFirstLine accepts input that ends without a newline', async () => {
+  async function* chunks() { yield '["x"]' }
+  expect(await readFirstLine(chunks())).toBe('["x"]')
+})
+
+test('a refused favorite reaches the client with its error class and reason', async () => {
+  class FavoriteRejectedError extends Error {
+    constructor(readonly reason: string) {
+      super('At most 500 favorites')
+      this.name = 'FavoriteRejectedError'
+    }
+  }
+  const setFavorite = async () => {
+    throw new FavoriteRejectedError('full')
+  }
+  const lines: string[] = []
+  const code = await runRpc(makeEngine({ setFavorite } as Partial<Engine>), ['setFavorite', '-'], (s) => lines.push(s), async () => '["jwt","github:a/b/c",true]')
+  expect(code).toBe(1)
+  expect(JSON.parse(lines[0])).toEqual({ ok: false, error: 'At most 500 favorites', code: 'FavoriteRejectedError', reason: 'full' })
+})
+
+test('runRpc passes the batch steps through and returns each outcome', async () => {
+  let got: unknown
+  const batch = async (ops: unknown) => {
+    got = ops
+    return [{ action: 'uninstall', slug: 'a', ok: true }]
+  }
+  const lines: string[] = []
+  const code = await runRpc(makeEngine({ batch } as Partial<Engine>), ['batch', '[[{"action":"uninstall","slug":"a"}]]'], s => lines.push(s))
+  expect(code).toBe(0)
+  expect(got).toEqual([{ action: 'uninstall', slug: 'a' }])
+  expect(JSON.parse(lines[0]).data).toEqual([{ action: 'uninstall', slug: 'a', ok: true }])
 })

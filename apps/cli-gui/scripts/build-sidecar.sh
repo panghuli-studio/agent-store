@@ -14,6 +14,8 @@ fi
 # Defaults to the host triple only — set it to build a macOS universal binary in CI,
 # e.g. SIDECAR_TARGETS="aarch64-apple-darwin x86_64-apple-darwin".
 TARGETS="${SIDECAR_TARGETS:-$HOST_TRIPLE}"
+# `aas --version` reports the version of the app it ships in.
+APP_VERSION="$(cd "$GUI_DIR" && bun -e "console.log(require('./src-tauri/tauri.conf.json').version)")"
 
 # Map a Rust target triple to bun's --compile --target value for cross-compilation.
 bun_target_for() {
@@ -30,18 +32,19 @@ bun_target_for() {
 mkdir -p "$GUI_DIR/src-tauri/binaries"
 
 for TRIPLE in $TARGETS; do
-  OUT="$GUI_DIR/src-tauri/binaries/as-$TRIPLE"
+  # Not "as": Linux packages install sidecars to /usr/bin, where binutils already owns as.
+  OUT="$GUI_DIR/src-tauri/binaries/aas-$TRIPLE"
 
   if [[ "$TRIPLE" == "$HOST_TRIPLE" ]]; then
     # Native compile for the host (unchanged behavior for local dev and same-arch CI).
-    bun build "$ROOT_DIR/apps/cli/src/index.ts" --compile --outfile "$OUT"
+    bun build "$ROOT_DIR/apps/cli/src/index.ts" --compile --define "AS_VERSION=\"$APP_VERSION\"" --outfile "$OUT"
   else
     BUN_TARGET="$(bun_target_for "$TRIPLE")"
     if [[ -z "$BUN_TARGET" ]]; then
       echo "No bun --compile target mapping for $TRIPLE" >&2
       exit 1
     fi
-    bun build "$ROOT_DIR/apps/cli/src/index.ts" --compile --target="$BUN_TARGET" --outfile "$OUT"
+    bun build "$ROOT_DIR/apps/cli/src/index.ts" --compile --target="$BUN_TARGET" --define "AS_VERSION=\"$APP_VERSION\"" --outfile "$OUT"
   fi
 
   if [[ "$(uname)" == "Darwin" ]]; then
@@ -52,17 +55,17 @@ for TRIPLE in $TARGETS; do
     codesign --force -s - "$OUT"
   fi
 
-  echo "Built sidecar: src-tauri/binaries/as-$TRIPLE"
+  echo "Built sidecar: src-tauri/binaries/aas-$TRIPLE"
 done
 
 # For a macOS universal bundle, Tauri expects a single fat sidecar named
 # as-universal-apple-darwin. Combine the two arch slices with lipo when present.
-ARM_SLICE="$GUI_DIR/src-tauri/binaries/as-aarch64-apple-darwin"
-X64_SLICE="$GUI_DIR/src-tauri/binaries/as-x86_64-apple-darwin"
-UNIVERSAL="$GUI_DIR/src-tauri/binaries/as-universal-apple-darwin"
+ARM_SLICE="$GUI_DIR/src-tauri/binaries/aas-aarch64-apple-darwin"
+X64_SLICE="$GUI_DIR/src-tauri/binaries/aas-x86_64-apple-darwin"
+UNIVERSAL="$GUI_DIR/src-tauri/binaries/aas-universal-apple-darwin"
 if [[ -f "$ARM_SLICE" && -f "$X64_SLICE" ]]; then
   lipo -create -output "$UNIVERSAL" "$ARM_SLICE" "$X64_SLICE"
   codesign --remove-signature "$UNIVERSAL" 2>/dev/null || true
   codesign --force -s - "$UNIVERSAL"
-  echo "Built sidecar: src-tauri/binaries/as-universal-apple-darwin (lipo)"
+  echo "Built sidecar: src-tauri/binaries/aas-universal-apple-darwin (lipo)"
 fi

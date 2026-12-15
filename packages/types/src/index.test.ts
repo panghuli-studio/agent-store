@@ -50,13 +50,17 @@ describe('InstallHook', () => {
       steps: [
         { type: 'file', url: 'https://example.com/server', dest: 'server' },
         { type: 'config', patch: { transport: 'stdio', serverCommand: './server' } },
-        { type: 'script', command: 'chmod +x server' },
       ],
     }
-    expect(hook.steps).toHaveLength(3)
+    expect(hook.steps).toHaveLength(2)
     expect(hook.steps[0].type).toBe('file')
     expect(hook.steps[1].type).toBe('config')
-    expect(hook.steps[2].type).toBe('script')
+  })
+
+  test('script steps are not part of the type', () => {
+    // @ts-expect-error script steps were removed (#77)
+    const hook: InstallHook = { steps: [{ type: 'script', command: 'id' }] }
+    expect(hook.steps).toHaveLength(1)
   })
 
   test('empty steps is valid', () => {
@@ -80,7 +84,6 @@ describe('Item discriminated union', () => {
       compatibleWith: ['claude', 'codex'],
       tags: ['openai', 'gpt'],
       downloads: 100000,
-      rating: 0,
       status: 'published',
       installHook: { steps: [] },
       createdAt: '2026-01-01T00:00:00Z',
@@ -106,7 +109,6 @@ describe('Item discriminated union', () => {
       compatibleWith: ['claude'],
       tags: ['productivity'],
       downloads: 500,
-      rating: 0,
       status: 'published',
       installHook: { steps: [] },
       createdAt: '2026-01-01T00:00:00Z',
@@ -131,7 +133,6 @@ describe('Item discriminated union', () => {
       compatibleWith: ['claude'],
       tags: ['filesystem'],
       downloads: 2000,
-      rating: 0,
       status: 'published',
       installHook: {
         steps: [
@@ -162,7 +163,6 @@ describe('Item discriminated union', () => {
       compatibleWith: ['claude', 'codex'],
       tags: ['browser'],
       downloads: 120,
-      rating: 0,
       status: 'published',
       installHook: { steps: [] },
       createdAt: '2026-01-01T00:00:00Z',
@@ -192,7 +192,6 @@ describe('Item discriminated union', () => {
       compatibleWith: ['claude' as const],
       tags: [],
       downloads: 0,
-      rating: 0,
       status: 'published' as const,
       installHook: { steps: [] },
       createdAt: '2026-01-01T00:00:00Z',

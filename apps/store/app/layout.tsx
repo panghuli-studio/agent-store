@@ -1,42 +1,56 @@
 import type { Metadata } from 'next'
-import { Inter, JetBrains_Mono } from 'next/font/google'
+import { Plus_Jakarta_Sans, Geist_Mono, Noto_Sans_SC } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import { Analytics } from '@vercel/analytics/next'
-import { ClientStateProvider } from '@/components/ClientStateProvider'
 import { Header } from '@/components/Header'
+import { SiteFooter } from '@/components/SiteFooter'
+import { InstallNoticeProvider } from '@/components/InstallNotice'
+import { FavoritesProvider } from '@/components/Favorites'
+import { favoriteIds, saveFavorite } from '@/app/favorites/actions'
+import { LocalInstalledProvider } from '@/components/LocalInstalled'
+import { SkipLink } from '@/components/SkipLink'
 import { getCurrentUser } from '@/lib/auth'
+import { enabledLoginProviders } from '@/lib/auth/providers'
+import { OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/seo'
 import './globals.css'
 
-const inter = Inter({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-inter',
+  variable: '--font-sans',
   display: 'swap',
 })
 
-const jetbrainsMono = JetBrains_Mono({
+const geistMono = Geist_Mono({
   subsets: ['latin'],
   variable: '--font-mono',
   display: 'swap',
 })
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://agent-store-alpha.vercel.app'
+// Only zh pages carry the class that defines --font-cjk: Simplified Chinese glyph
+// shapes are wrong for ja/ko, which keep the system CJK font. preload is off because
+// the font ships as unicode-range slices that load only for characters on the page.
+const notoSansSC = Noto_Sans_SC({
+  variable: '--font-cjk',
+  display: 'swap',
+  preload: false,
+})
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Agent Store — skills, MCP servers & providers for Claude Code / Codex',
-    template: '%s · Agent Store',
+    default: 'Agent Store: Everything your agents need',
+    template: `%s · ${SITE_NAME}`,
   },
   description:
-    '一个入口，装齐所有 Agent 能力。发现并一键安装 Claude Code / Codex 的技能、MCP 服务器与模型供应商，本地代理统一转发、自动降级。',
+    'Agent 所需，尽在于此。7 万多个技能和 MCP，点一下装进你的 agent，不用再手改配置文件。已支持 Claude Code、Codex，更多 agent 陆续加入。',
   openGraph: {
     type: 'website',
-    siteName: 'Agent Store',
-    url: SITE_URL,
-    title: 'Agent Store — skills, MCP servers & providers for AI coding agents',
-    description: '发现并一键安装 Claude Code / Codex 的技能、MCP 与供应商。',
+    siteName: SITE_NAME,
+    title: 'Agent Store: Everything your agents need',
+    description: '70,000+ skills and MCP servers, one click into your agents. Works with Claude Code and Codex today.',
+    images: [OG_IMAGE],
   },
   twitter: { card: 'summary_large_image' },
 }
@@ -53,16 +67,32 @@ export default async function RootLayout({
   const user = await getCurrentUser()
 
   return (
-    <html lang={locale} className={`${inter.variable} ${jetbrainsMono.variable}`} data-theme="dark" suppressHydrationWarning>
-      <body className="min-h-screen bg-store-content text-store-text antialiased">
+    <html
+      lang={locale}
+      className={`${jakarta.variable} ${geistMono.variable} ${locale.startsWith('zh') ? notoSansSC.variable : ''}`}
+    >
+      <body className="min-h-screen bg-bg font-sans text-fg antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <ClientStateProvider>
-            <div className="flex min-h-screen flex-col">
-              <Header user={user} />
-              <div className="flex-1">{children}</div>
-            </div>
-            {drawer}
-          </ClientStateProvider>
+          <InstallNoticeProvider>
+            <FavoritesProvider signedIn={user != null} actions={{ list: favoriteIds, save: saveFavorite }}>
+              <LocalInstalledProvider>
+                <SkipLink />
+                <div className="relative isolate flex min-h-screen flex-col">
+                  <div aria-hidden className="aurora -z-10 !bottom-auto h-[760px]">
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                  <Header user={user} loginProviders={enabledLoginProviders()} />
+                  <main id="main" tabIndex={-1} className="flex-1 outline-none">
+                    {children}
+                  </main>
+                  <SiteFooter />
+                </div>
+                {drawer}
+              </LocalInstalledProvider>
+            </FavoritesProvider>
+          </InstallNoticeProvider>
         </NextIntlClientProvider>
         <SpeedInsights />
         <Analytics />

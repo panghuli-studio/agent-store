@@ -1,30 +1,27 @@
-import type { Item, Publisher, Plan, UserReview, ItemVersion } from '@as/types'
+import type {
+  AccessToken,
+  DeviceAuthorization,
+  DevicePoll,
+  FavoritesResponse,
+  MySubscription,
+  Plan,
+  ResourceDetail,
+  ResourceKind,
+  ResourceListResponse,
+  ResourceSort,
+  SearchSupplementResponse,
+} from '@as/types'
 
-export type Result<T> = { data: T; error: null } | { data: null; error: string }
+/** `status` is the HTTP status when the server answered; absent for network errors. */
+export type Result<T> = { data: T; error: null } | { data: null; error: string; status?: number }
 
-export interface GetItemsParams {
-  category?: 'provider' | 'skill' | 'mcp'
+export interface ListResourcesParams {
+  kind?: ResourceKind
   q?: string
+  sort?: ResourceSort
+  /** The API caps it at 100. */
   limit?: number
   offset?: number
-  sort?: 'downloads' | 'created'
-}
-
-export interface SubmitManifest {
-  slug: string
-  name: string
-  description: string
-  category: 'provider' | 'skill' | 'mcp'
-  version: string
-  compatibleWith: string[]
-  tags: string[]
-  installHook: { steps: unknown[] }
-  metadata: Record<string, unknown>
-}
-
-export interface PublisherWithItems {
-  publisher: Publisher
-  items: Item[]
 }
 
 export class StoreClient {
@@ -52,127 +49,57 @@ export class StoreClient {
     }
   }
 
-  async getItems(params: GetItemsParams = {}): Promise<Result<Item[]>> {
+  /** GET /api/resources: one page of the aggregated catalog, searched and sorted on the server. */
+  async listResources(params: ListResourcesParams = {}): Promise<Result<ResourceListResponse>> {
     try {
-      const url = new URL(`${this.baseUrl}/api/items`)
-      if (params.category) url.searchParams.set('category', params.category)
-      if (params.q) url.searchParams.set('q', params.q)
+      const url = new URL(`${this.baseUrl}/api/resources`)
+      if (params.kind) url.searchParams.set('kind', params.kind)
+      if (params.q?.trim()) url.searchParams.set('q', params.q.trim())
+      if (params.sort && params.sort !== 'default') url.searchParams.set('sort', params.sort)
       if (params.limit != null) url.searchParams.set('limit', String(params.limit))
-      if (params.offset != null) url.searchParams.set('offset', String(params.offset))
-      if (params.sort) url.searchParams.set('sort', params.sort)
+      if (params.offset) url.searchParams.set('offset', String(params.offset))
 
       const res = await this._fetch(url.toString())
-      const json = await res.json() as { items?: Item[]; error?: string }
-
-      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
-      if (json.items == null) return { data: null, error: 'No items in response' }
-      return { data: json.items, error: null }
+      const json = (await res.json().catch(() => ({}))) as Partial<ResourceListResponse> & { error?: string }
+      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}`, status: res.status }
+      if (!Array.isArray(json.resources)) return { data: null, error: 'No resources in response' }
+      return { data: { resources: json.resources, nextOffset: json.nextOffset ?? null }, error: null }
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) }
     }
   }
 
-  async getItemBySlug(slug: string): Promise<Result<Item>> {
+  /** GET /api/resources/<id>. Ids hold ':' and '/'; each path segment is encoded on its own. */
+  async getResource(id: string): Promise<Result<ResourceDetail>> {
     try {
-      const res = await this._fetch(`${this.baseUrl}/api/items/${encodeURIComponent(slug)}`)
-      const json = await res.json() as { item?: Item; error?: string }
-
-      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
-      if (!json.item) return { data: null, error: 'No item in response' }
-      return { data: json.item, error: null }
+      const path = id.split('/').map(encodeURIComponent).join('/')
+      const res = await this._fetch(`${this.baseUrl}/api/resources/${path}`)
+      const json = (await res.json().catch(() => ({}))) as { resource?: ResourceDetail; error?: string }
+      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}`, status: res.status }
+      if (!json.resource) return { data: null, error: 'No resource in response' }
+      return { data: json.resource, error: null }
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) }
     }
   }
 
-  /** Best-effort: bump a package's real install count. Never throws. */
-  async recordInstall(slug: string): Promise<void> {
+  /**
+   * GET /api/search/supplement: what other skill directories list for a query the catalog
+   * answers poorly. Call it once the query has settled (not per keystroke) and only for
+   * the first page. `disabled` means the deployment has the lookups off. `wait` holds the request up to that many seconds for a running lookup;
+   * on `searching`, call again after `retryAfterSeconds`.
+   */
+  async searchSupplement(params: { q: string; kind?: ResourceKind; wait?: number }): Promise<Result<SearchSupplementResponse>> {
     try {
-      await this._fetch(`${this.baseUrl}/api/items/${encodeURIComponent(slug)}/install`, { method: 'POST' })
-    } catch {
-      /* install counting is non-critical */
-    }
-  }
-
-  /** Public list of an item's user reviews (most recent first). */
-  async getReviews(slug: string): Promise<Result<UserReview[]>> {
-    try {
-      const res = await this._fetch(`${this.baseUrl}/api/items/${encodeURIComponent(slug)}/reviews`)
-      const json = (await res.json()) as {
-        reviews?: { author_name: string | null; rating: number; body: string | null; updated_at: string }[]
-        error?: string
-      }
-      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
-      const reviews = (json.reviews ?? []).map((r) => ({
-        authorName: r.author_name,
-        rating: r.rating,
-        body: r.body,
-        updatedAt: r.updated_at,
-      }))
-      return { data: reviews, error: null }
-    } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) }
-    }
-  }
-
-  /** Public version history for an item (most recent first). */
-  async getVersions(slug: string): Promise<Result<ItemVersion[]>> {
-    try {
-      const res = await this._fetch(`${this.baseUrl}/api/items/${encodeURIComponent(slug)}/versions`)
-      const json = (await res.json()) as { versions?: { version: string; published_at: string }[]; error?: string }
-      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
-      const versions = (json.versions ?? []).map((v) => ({ version: v.version, publishedAt: v.published_at }))
-      return { data: versions, error: null }
-    } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) }
-    }
-  }
-
-  /** Submit or update the authenticated user's review for an item. */
-  async submitReview(
-    slug: string,
-    token: string,
-    rating: number,
-    body?: string
-  ): Promise<Result<{ rating: number; reviewCount: number }>> {
-    try {
-      const res = await this._fetch(`${this.baseUrl}/api/items/${encodeURIComponent(slug)}/reviews`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ rating, body }),
-      })
-      const json = (await res.json()) as { rating?: number; reviewCount?: number; error?: string }
-      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
-      return { data: { rating: json.rating ?? 0, reviewCount: json.reviewCount ?? 0 }, error: null }
-    } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) }
-    }
-  }
-
-  async getPublisher(slug: string): Promise<Result<PublisherWithItems>> {
-    try {
-      const res = await this._fetch(`${this.baseUrl}/api/publishers/${encodeURIComponent(slug)}`)
-      const json = await res.json() as { publisher?: Publisher; items?: Item[]; error?: string }
-
-      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
-      if (!json.publisher) return { data: null, error: 'No publisher in response' }
-      return { data: { publisher: json.publisher, items: json.items ?? [] }, error: null }
-    } catch (err) {
-      return { data: null, error: err instanceof Error ? err.message : String(err) }
-    }
-  }
-
-  /** Returns the authenticated publisher's own items (any status). */
-  async getMyItems(token: string): Promise<Result<Item[]>> {
-    try {
-      const res = await this._fetch(`${this.baseUrl}/api/me/items`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const json = await res.json() as { items?: Item[]; error?: string }
-
-      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
-      if (json.items == null) return { data: null, error: 'No items in response' }
-      return { data: json.items, error: null }
+      const url = new URL(`${this.baseUrl}/api/search/supplement`)
+      url.searchParams.set('q', params.q.trim())
+      if (params.kind) url.searchParams.set('kind', params.kind)
+      if (params.wait) url.searchParams.set('wait', String(params.wait))
+      const res = await this._fetch(url.toString())
+      const json = (await res.json().catch(() => ({}))) as Partial<SearchSupplementResponse> & { error?: string }
+      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}`, status: res.status }
+      if (!json.status || !Array.isArray(json.resources) || !Array.isArray(json.listings)) return { data: null, error: 'Malformed supplement response' }
+      return { data: json as SearchSupplementResponse, error: null }
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) }
     }
@@ -189,6 +116,130 @@ export class StoreClient {
       if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}` }
       if (!json.plan) return { data: null, error: 'No plan in response' }
       return { data: { plan: json.plan }, error: null }
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  /** GET /api/me/favorites: the signed-in user's favorites, newest first. */
+  async listFavorites(token: string): Promise<Result<FavoritesResponse>> {
+    try {
+      const res = await this._fetch(`${this.baseUrl}/api/me/favorites`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = (await res.json().catch(() => ({}))) as Partial<FavoritesResponse> & { error?: string }
+      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}`, status: res.status }
+      if (!Array.isArray(json.favorites)) return { data: null, error: 'No favorites in response' }
+      return { data: { favorites: json.favorites }, error: null }
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  /** PUT (on) or DELETE (off) /api/me/favorites/<id>; both are idempotent. */
+  async setFavorite(token: string, id: string, on: boolean): Promise<Result<{ id: string; favorited: boolean }>> {
+    try {
+      const path = id.split('/').map(encodeURIComponent).join('/')
+      const res = await this._fetch(`${this.baseUrl}/api/me/favorites/${path}`, {
+        method: on ? 'PUT' : 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = (await res.json().catch(() => ({}))) as { id?: string; favorited?: boolean; error?: string }
+      if (!res.ok) return { data: null, error: json.error ?? `HTTP ${res.status}`, status: res.status }
+      return { data: { id, favorited: json.favorited ?? on }, error: null }
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  /** POST /api/auth/device/code: starts a desktop sign-in (RFC 8628). */
+  async startDeviceAuth(clientId: string): Promise<Result<DeviceAuthorization>> {
+    try {
+      const res = await this._fetch(`${this.baseUrl}/api/auth/device/code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId }),
+      })
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (!res.ok) return { data: null, error: authError(json, res.status), status: res.status }
+      const { device_code, user_code, verification_uri_complete, expires_in, interval } = json
+      if (typeof device_code !== 'string' || typeof user_code !== 'string' || typeof verification_uri_complete !== 'string') {
+        return { data: null, error: 'Malformed device authorization', status: res.status }
+      }
+      return {
+        data: {
+          deviceCode: device_code,
+          userCode: user_code,
+          verificationUriComplete: verification_uri_complete,
+          expiresIn: typeof expires_in === 'number' ? expires_in : 600,
+          interval: typeof interval === 'number' ? interval : 5,
+        },
+        error: null,
+      }
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  /** POST /api/auth/device/token: one poll. Waiting, denied and expired are answers, not errors. */
+  async pollDeviceAuth(clientId: string, deviceCode: string): Promise<Result<DevicePoll>> {
+    try {
+      const res = await this._fetch(`${this.baseUrl}/api/auth/device/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: deviceCode, client_id: clientId }),
+      })
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (res.ok) {
+        const sessionToken = json['access_token']
+        const expiresIn = json['expires_in']
+        if (typeof sessionToken !== 'string') return { data: null, error: 'No access_token in response', status: res.status }
+        return { data: { status: 'approved', sessionToken, expiresIn: typeof expiresIn === 'number' ? expiresIn : 0 }, error: null }
+      }
+      switch (json['error']) {
+        case 'authorization_pending':
+          return { data: { status: 'pending' }, error: null }
+        case 'slow_down':
+          return { data: { status: 'slow_down' }, error: null }
+        case 'access_denied':
+          return { data: { status: 'denied' }, error: null }
+        case 'expired_token':
+        case 'invalid_grant':
+          return { data: { status: 'expired' }, error: null }
+      }
+      return { data: null, error: authError(json, res.status), status: res.status }
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  /** GET /api/auth/token with the desktop session as bearer: a fresh API token. 401 = the session is gone. */
+  async getAccessToken(sessionToken: string): Promise<Result<AccessToken>> {
+    try {
+      const res = await this._fetch(`${this.baseUrl}/api/auth/token`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      })
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (!res.ok) return { data: null, error: authError(json, res.status), status: res.status }
+      const token = json['token']
+      if (typeof token !== 'string') return { data: null, error: 'No token in response', status: res.status }
+      return { data: { token, expiresAt: jwtExp(token) }, error: null }
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
+  /** POST /api/auth/sign-out with the desktop session as bearer: deletes that session on the server. */
+  async signOutSession(sessionToken: string): Promise<Result<{ success: boolean }>> {
+    try {
+      const res = await this._fetch(`${this.baseUrl}/api/auth/sign-out`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (!res.ok) return { data: null, error: authError(json, res.status), status: res.status }
+      return { data: { success: json['success'] !== false }, error: null }
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) }
     }
@@ -216,5 +267,75 @@ export class StoreClient {
     } catch (err) {
       return { data: null, error: err instanceof Error ? err.message : String(err) }
     }
+  }
+
+  /** The signed-in user's subscription; `subscription` is null for a user who never bought one. */
+  async getMySubscription(token: string): Promise<Result<{ subscription: MySubscription | null }>> {
+    return this._me('GET', 'subscription', token, (json) =>
+      'subscription' in json ? { subscription: (json['subscription'] as MySubscription | null) ?? null } : null
+    )
+  }
+
+  /** Cancels at the end of the current period (status becomes `canceling`). */
+  async cancelSubscription(token: string): Promise<Result<{ subscription: MySubscription }>> {
+    return this._me('POST', 'subscription/cancel', token, subscriptionOf)
+  }
+
+  /** Withdraws a pending cancellation (status back to `active`). */
+  async resumeSubscription(token: string): Promise<Result<{ subscription: MySubscription }>> {
+    return this._me('POST', 'subscription/resume', token, subscriptionOf)
+  }
+
+  /** A one-time link into Waffo's customer portal, signed in as this user. Open it right away; it carries a token. */
+  async openBillingPortal(token: string): Promise<Result<{ portalUrl: string }>> {
+    return this._me('POST', 'subscription/portal', token, (json) =>
+      typeof json['portalUrl'] === 'string' ? { portalUrl: json['portalUrl'] } : null
+    )
+  }
+
+  private async _me<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    token: string,
+    pick: (json: Record<string, unknown>) => T | null
+  ): Promise<Result<T>> {
+    try {
+      const res = await this._fetch(`${this.baseUrl}/api/me/${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (!res.ok) {
+        return { data: null, error: typeof json['error'] === 'string' ? json['error'] : `HTTP ${res.status}`, status: res.status }
+      }
+      const data = pick(json)
+      return data ? { data, error: null } : { data: null, error: 'Unexpected response', status: res.status }
+    } catch (err) {
+      return { data: null, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+}
+
+function subscriptionOf(json: Record<string, unknown>): { subscription: MySubscription } | null {
+  const subscription = json['subscription']
+  return subscription && typeof subscription === 'object' ? { subscription: subscription as MySubscription } : null
+}
+
+function authError(json: Record<string, unknown>, status: number): string {
+  for (const key of ['error_description', 'message', 'error']) {
+    const value = json[key]
+    if (typeof value === 'string' && value) return value
+  }
+  return `HTTP ${status}`
+}
+
+function jwtExp(token: string): number | null {
+  try {
+    const part = token.split('.')[1]
+    if (!part) return null
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: unknown }
+    return typeof payload.exp === 'number' ? payload.exp : null
+  } catch {
+    return null
   }
 }

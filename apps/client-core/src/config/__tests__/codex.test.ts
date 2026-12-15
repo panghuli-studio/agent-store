@@ -1,9 +1,12 @@
 import { test, expect, beforeEach, afterEach } from 'bun:test'
-import { mkdtemp, rm, readFile, writeFile, mkdir } from 'fs/promises'
+import { mkdtemp, rm, readFile, readdir, writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
-import { syncItemToCodex } from '../codex'
-import type { MCPItem, ProviderItem } from '@as/types'
+import { syncMcpToCodex } from '../codex'
+import type { MCPItem } from '@as/types'
 import { parse } from '@iarna/toml'
+
+// Unit tests use the safe file-edit path, not the installed codex CLI.
+process.env['AS_CODEX_BIN'] = ''
 
 let aasHome: string
 let codexDir: string
@@ -12,18 +15,13 @@ const publisher = { id: 'p1', slug: 'test', name: 'Test', avatarUrl: '', tier: '
 const baseItem = {
   id: 'i1', name: 'Test', description: '',
   version: '1.0.0', publisher, compatibleWith: ['codex' as const], tags: [],
-  downloads: 0, rating: 0, status: 'published' as const, createdAt: '', updatedAt: '',
+  downloads: 0, status: 'published' as const, createdAt: '', updatedAt: '',
   installHook: { steps: [] },
 }
 
 const mcpManifest: MCPItem = {
   ...baseItem, slug: 'test-mcp', category: 'mcp',
   transport: 'stdio', serverCommand: './server', configSchema: {},
-}
-
-const providerManifest: ProviderItem = {
-  ...baseItem, slug: 'test-provider', category: 'provider',
-  configSchema: {}, supportedModels: [],
 }
 
 beforeEach(async () => {
@@ -51,69 +49,29 @@ async function readConfig(dir: string): Promise<Record<string, unknown>> {
 
 test('mcp add writes mcpServers to codex config', async () => {
   await setupItem('mcp', 'test-mcp', mcpManifest)
-  await syncItemToCodex('test-mcp', 'mcp', aasHome, codexDir, 'add')
+  await syncMcpToCodex('test-mcp', aasHome, codexDir, 'add')
   const config = await readConfig(codexDir)
-  const entry = (config.mcp_servers as Record<string, unknown>)['test-mcp'] as { command: string; type: string }
-  expect(entry.command).toBe(join(aasHome, 'mcps', 'test-mcp', 'server'))
-  expect(entry.type).toBe('stdio')
+  const entry = (config.mcp_servers as Record<string, unknown>)['test-mcp'] as Record<string, unknown>
+  // Codex fields only: no Claude `type`/`headers`.
+  expect(entry).toEqual({ command: join(aasHome, 'mcps', 'test-mcp', 'server') })
 })
 
 test('mcp remove deletes mcpServers entry', async () => {
   await setupItem('mcp', 'test-mcp', mcpManifest)
-  await syncItemToCodex('test-mcp', 'mcp', aasHome, codexDir, 'add')
-  await syncItemToCodex('test-mcp', 'mcp', aasHome, codexDir, 'remove')
+  await syncMcpToCodex('test-mcp', aasHome, codexDir, 'add')
+  await syncMcpToCodex('test-mcp', aasHome, codexDir, 'remove')
   const config = await readConfig(codexDir)
   expect((config.mcp_servers as Record<string, unknown>)?.['test-mcp']).toBeUndefined()
 })
 
-test('provider add writes providers to codex config', async () => {
-  await setupItem('provider', 'test-provider', providerManifest, {
-    apiKey: 'key-1',
-    baseUrl: 'https://api.example.com/v1',
-  })
-  await syncItemToCodex('test-provider', 'provider', aasHome, codexDir, 'add')
-  const config = await readConfig(codexDir)
-  expect(config.model_provider).toBe('test-provider')
-  expect(config.preferred_auth_method).toBe('apikey')
-  const prov = (config.model_providers as Record<string, unknown>)['test-provider'] as Record<string, unknown>
-  expect(prov.base_url).toBe('https://api.example.com/v1')
-  expect(prov.wire_api).toBe('responses')
-  const auth = JSON.parse(await readFile(join(codexDir, 'auth.json'), 'utf-8'))
-  expect(auth.OPENAI_API_KEY).toBe('key-1')
-})
-
-test('provider remove deletes direct-apply codex settings', async () => {
-  await setupItem('provider', 'test-provider', providerManifest, {
-    apiKey: 'key-1',
-    baseUrl: 'https://api.example.com/v1',
-  })
-  await syncItemToCodex('test-provider', 'provider', aasHome, codexDir, 'add')
-  await syncItemToCodex('test-provider', 'provider', aasHome, codexDir, 'remove')
-  const config = await readConfig(codexDir)
-  expect(config.model_provider).toBeUndefined()
-  expect(config.preferred_auth_method).toBeUndefined()
-  expect(config.model_providers).toBeUndefined()
-  await expect(readFile(join(codexDir, 'auth.json'), 'utf-8')).rejects.toThrow()
-})
-
-test('skill add copies skill.md to codexDir/skills/<name>/SKILL.md', async () => {
-  const dir = join(aasHome, 'skills', 'test-skill')
-  await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, 'skill.md'), '# Skill')
-  await syncItemToCodex('test-skill', 'skill', aasHome, codexDir, 'add')
-  const content = await readFile(join(codexDir, 'skills', 'test-skill', 'SKILL.md'), 'utf-8')
-  expect(content).toBe('# Skill')
-})
-
-test('mcp remove works even when item directory does not exist', async () => {
-  // First add the entry, then simulate the directory being deleted already
+test('mcp remove with the item directory gone needs --force', async () => {
   await setupItem('mcp', 'test-mcp', mcpManifest)
-  await syncItemToCodex('test-mcp', 'mcp', aasHome, codexDir, 'add')
-  // Remove the item directory to simulate post-uninstall state
+  await syncMcpToCodex('test-mcp', aasHome, codexDir, 'add')
+  // Without targets.json or a manifest nothing proves the entry is ours.
   await rm(join(aasHome, 'mcps', 'test-mcp'), { recursive: true, force: true })
-  // Remove should succeed without ENOENT
+  await expect(syncMcpToCodex('test-mcp', aasHome, codexDir, 'remove')).rejects.toThrow('outside Agent Store')
   await expect(
-    syncItemToCodex('test-mcp', 'mcp', aasHome, codexDir, 'remove')
+    syncMcpToCodex('test-mcp', aasHome, codexDir, 'remove', { force: true })
   ).resolves.toBeUndefined()
   const config = await readConfig(codexDir)
   expect((config.mcp_servers as Record<string, unknown>)?.['test-mcp']).toBeUndefined()
@@ -122,84 +80,20 @@ test('mcp remove works even when item directory does not exist', async () => {
 test('mcp add preserves existing config keys', async () => {
   await writeFile(join(codexDir, 'config.toml'), 'model = "codex-mini"\n')
   await setupItem('mcp', 'test-mcp', mcpManifest)
-  await syncItemToCodex('test-mcp', 'mcp', aasHome, codexDir, 'add')
+  await syncMcpToCodex('test-mcp', aasHome, codexDir, 'add')
   const config = await readConfig(codexDir)
   expect(config.model).toBe('codex-mini')
   expect((config.mcp_servers as Record<string, unknown>)['test-mcp']).toBeDefined()
 })
 
-test('mcp add migrates legacy camelCase mcpServers into mcp_servers', async () => {
-  await writeFile(
-    join(codexDir, 'config.toml'),
-    '[mcpServers.legacy]\ncommand = "keep"\n'
-  )
+test('mcp add leaves the rest of config.toml as written, comments included', async () => {
+  const before = '# my settings\nmodel = "o3" # inline\n\n[mcpServers.legacy]\ncommand = "keep"\n'
+  await writeFile(join(codexDir, 'config.toml'), before)
   await setupItem('mcp', 'test-mcp', mcpManifest)
-  await syncItemToCodex('test-mcp', 'mcp', aasHome, codexDir, 'add')
-  const config = await readConfig(codexDir)
-  expect((config.mcp_servers as Record<string, unknown>).legacy).toBeDefined()
-  expect((config.mcp_servers as Record<string, unknown>)['test-mcp']).toBeDefined()
-  expect(config.mcpServers).toBeUndefined()
+  await syncMcpToCodex('test-mcp', aasHome, codexDir, 'add')
+  const text = await readFile(join(codexDir, 'config.toml'), 'utf-8')
+  expect(text.startsWith(before)).toBe(true)
+  await syncMcpToCodex('test-mcp', aasHome, codexDir, 'remove')
+  expect(await readFile(join(codexDir, 'config.toml'), 'utf-8')).toBe(before)
 })
 
-test('provider add preserves existing config.toml keys', async () => {
-  await writeFile(join(codexDir, 'config.toml'), 'model = "gpt-5-codex"\n')
-  await writeFile(join(codexDir, 'auth.json'), JSON.stringify({ EXISTING_KEY: 'keep-me' }))
-  await setupItem('provider', 'test-provider', providerManifest, {
-    apiKey: 'key-1',
-    baseUrl: 'https://api.example.com/v1',
-  })
-  await syncItemToCodex('test-provider', 'provider', aasHome, codexDir, 'add')
-  const config = await readConfig(codexDir)
-  expect(config.model).toBe('gpt-5-codex')
-  const auth = JSON.parse(await readFile(join(codexDir, 'auth.json'), 'utf-8'))
-  expect(auth.EXISTING_KEY).toBe('keep-me')
-  expect(auth.OPENAI_API_KEY).toBe('key-1')
-})
-
-test('provider add migrates existing config.yaml content into config.toml', async () => {
-  await writeFile(join(codexDir, 'config.yaml'), 'model: yaml-model\nmcp_servers:\n  existing:\n    command: keep\n')
-  await setupItem('provider', 'test-provider', providerManifest, {
-    apiKey: 'key-1',
-    baseUrl: 'https://api.example.com/v1',
-  })
-
-  await syncItemToCodex('test-provider', 'provider', aasHome, codexDir, 'add')
-
-  const config = await readConfig(codexDir)
-  expect(config.model).toBe('yaml-model')
-  expect((config.mcp_servers as Record<string, unknown>).existing).toBeDefined()
-  expect(config.model_provider).toBe('test-provider')
-})
-
-test('provider remove keeps shared auth when removing an inactive provider', async () => {
-  await writeFile(
-    join(codexDir, 'config.toml'),
-    'model_provider = "other-provider"\npreferred_auth_method = "apikey"\n' +
-      '[model_providers.test-provider]\n' +
-      'name = "test-provider"\n' +
-      'base_url = "https://api.example.com/v1"\n' +
-      'wire_api = "responses"\n' +
-      'requires_openai_auth = false\n' +
-      '[model_providers.other-provider]\n' +
-      'name = "other-provider"\n' +
-      'base_url = "https://api.other.example/v1"\n' +
-      'wire_api = "responses"\n' +
-      'requires_openai_auth = false\n'
-  )
-  await writeFile(join(codexDir, 'auth.json'), JSON.stringify({ OPENAI_API_KEY: 'shared-key' }))
-  await setupItem('provider', 'test-provider', providerManifest, {
-    apiKey: 'key-1',
-    baseUrl: 'https://api.example.com/v1',
-  })
-
-  await syncItemToCodex('test-provider', 'provider', aasHome, codexDir, 'remove')
-
-  const config = await readConfig(codexDir)
-  expect(config.model_provider).toBe('other-provider')
-  expect(config.preferred_auth_method).toBe('apikey')
-  expect((config.model_providers as Record<string, unknown>)['test-provider']).toBeUndefined()
-  expect((config.model_providers as Record<string, unknown>)['other-provider']).toBeDefined()
-
-  const auth = JSON.parse(await readFile(join(codexDir, 'auth.json'), 'utf-8'))
-  expect(auth.OPENAI_API_KEY).toBe('shared-key')
-})

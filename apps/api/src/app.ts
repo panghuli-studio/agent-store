@@ -1,195 +1,101 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
-import { desc, eq, sql } from 'drizzle-orm'
+import { requestId, type RequestIdVariables } from 'hono/request-id'
+import { timing, type TimingVariables } from 'hono/timing'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { sql } from 'drizzle-orm'
 import { verifyWebhook, type WebhookEvent, type WebhookEventData } from '@waffo/pancake-ts'
-import { getItems, getItemBySlug, getPublisherBySlug, getPublisherItems } from './queries'
 import { getDb, type DbEnv } from './db/client'
-import { itemVersions, items, reviews } from './db/schema'
-import type { NeonAuthEnv } from './neon-auth'
+import type { AuthEnv } from './auth-token'
 import { getWaffoClient, proProductId, checkoutSuccessUrl, trialFlag, type WaffoEnv, type BillingPlan } from './waffo'
-import { subscriptionRecordFromEvent } from './billing'
+import { canCancel, canResume, subscriptionRecordFromEvent, subscriptionView, type SubscriptionStatus } from './billing'
+import { cancelSubscription, customerPortalUrl, resumeSubscription } from './billing-management'
 import { getAuthUser } from './auth'
-import { getMyItems } from './publisher-items'
+import { resourceRoutes } from './catalog/routes'
+import { catalogReader, searchSupplement } from './catalog/runtime'
+import { favoriteRoutes } from './favorites'
 import {
   isWebhookProcessed,
-  markWebhookProcessed,
-  upsertSubscription,
+  recordWebhook,
   getPlanByEmail,
   getPlanByUserId,
+  getSubscriptionByUserId,
+  setSubscriptionStatus,
 } from './subscription-queries'
 
-// On Cloudflare Workers, secrets arrive as the fetch handler's `env` (Hono c.env).
-// On local Bun (Bun.serve), c.env is the Bun server object with no such keys, so
-// getDb()/getWaffoClient() fall back to process.env.
-export const app = new Hono<{ Bindings: WaffoEnv & DbEnv & NeonAuthEnv }>()
+// Under Bun.serve, c.env is the Bun server object with none of these keys, so
+// getDb()/getWaffoClient()/getAuthUser() read process.env. Tests pass them in.
+type Env = { Bindings: WaffoEnv & DbEnv & AuthEnv; Variables: RequestIdVariables & TimingVariables }
 
+export const app = new Hono<Env>()
+
+// Keep first: its Server-Timing `total` must cover every later middleware and
+// handler, or it no longer separates the API's own time from the network (#216).
+app.use('*', timing())
+app.use('*', requestId())
 app.use('/api/*', cors())
+
+// One JSON line per failure so Workers logs can be searched by requestId, which is
+// also returned to the caller.
+function logError(c: Context<Env>, message: string, cause: unknown) {
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      requestId: c.get('requestId'),
+      method: c.req.method,
+      path: c.req.path,
+      message,
+      cause: cause instanceof Error ? cause.message : String(cause),
+    })
+  )
+}
+
+function fail(c: Context<Env>, status: ContentfulStatusCode, message: string, cause: unknown) {
+  logError(c, message, cause)
+  return c.json({ error: message, requestId: c.get('requestId') }, status)
+}
 
 app.get('/', (c) => c.json({ ok: true, service: 'as-api' }))
 
-app.get('/api/items', async (c) => {
-  const rawCategory = c.req.query('category')
-  const category =
-    rawCategory === 'provider' || rawCategory === 'skill' || rawCategory === 'mcp' ? rawCategory : null
-
-  // Default to the weighted "recommended" ranking; ?sort=downloads / ?sort=created
-  // remain explicitly available.
-  const rawSort = c.req.query('sort')
-  const sort = rawSort === 'downloads' || rawSort === 'created' ? rawSort : 'recommended'
-
-  const { data, error } = await getItems(c.env, {
-    category,
-    q: c.req.query('q') ?? undefined,
-    limit: Math.min(Number(c.req.query('limit') ?? '20'), 100),
-    offset: Number(c.req.query('offset') ?? '0'),
-    sort,
-  })
-
-  if (error) return c.json({ error: 'Failed to fetch items' }, 500)
-  return c.json({ items: data })
-})
-
-app.get('/api/items/:slug', async (c) => {
-  const { data, error } = await getItemBySlug(c.env, c.req.param('slug'))
-  if (error) return c.json({ error: 'Failed to fetch item' }, 500)
-  if (!data) return c.json({ error: 'Not found' }, 404)
-  return c.json({ item: data })
-})
-
-// Bump the real install count (called by the client after a successful install).
-app.post('/api/items/:slug/install', async (c) => {
-  const slug = c.req.param('slug')
+// Liveness: the process answers. Readiness: it can serve the catalog and open
+// app.db. Kept apart so a database problem takes the pod out of the Service
+// instead of restarting it in a loop. The catalog is downloaded after start;
+// a pod that reported ready before it was open answered 503 on every catalog
+// route for its first seconds (#211).
+app.get('/healthz', (c) => c.json({ ok: true }))
+app.get('/readyz', async (c) => {
+  if (!catalogReader.ready) return c.json({ error: 'Catalog not loaded yet' }, 503)
   try {
-    const db = getDb(c.env)
-    const updated = await db
-      .update(items)
-      .set({ downloads: sql`${items.downloads} + 1` })
-      .where(eq(items.slug, slug))
-      .returning({ downloads: items.downloads })
-    if (updated.length === 0) return c.json({ error: 'Not found' }, 404)
+    getDb(c.env).get(sql`select 1`)
     return c.json({ ok: true })
-  } catch {
-    return c.json({ error: 'Failed to record install' }, 500)
+  } catch (e) {
+    return fail(c, 503, 'Database unavailable', e)
   }
 })
 
-// ── User reviews ─────────────────────────────────────────────────────────────
+// Aggregated catalog, read from catalog.db, and the search supplement (see src/catalog).
+app.route('/', resourceRoutes(catalogReader, searchSupplement))
 
-// Public list of an item's reviews (most recent first).
-app.get('/api/items/:slug/reviews', async (c) => {
-  const slug = c.req.param('slug')
-  try {
-    const db = getDb(c.env)
-    const data = await db
-      .select({
-        author_name: reviews.authorName,
-        rating: reviews.rating,
-        body: reviews.body,
-        updated_at: reviews.updatedAt,
-      })
-      .from(reviews)
-      .where(eq(reviews.itemSlug, slug))
-      .orderBy(desc(reviews.updatedAt))
-      .limit(50)
-    return c.json({ reviews: data })
-  } catch {
-    return c.json({ error: 'Failed to load reviews' }, 500)
-  }
-})
-
-// Submit (or update) the caller's review, then recompute the item's aggregate
-// rating + review_count. One review per user per item (upsert).
-app.post('/api/items/:slug/reviews', async (c) => {
-  const slug = c.req.param('slug')
-  const user = await getAuthUser(c.env, c.req.header('Authorization'))
-  if (!user) return c.json({ error: 'Unauthorized' }, 401)
-  const body = (await c.req.json().catch(() => ({}))) as { rating?: number; body?: string }
-  const rating = Math.round(Number(body.rating))
-  if (!(rating >= 1 && rating <= 5)) return c.json({ error: 'rating must be an integer 1-5' }, 400)
-  try {
-    const db = getDb(c.env)
-    // reviews has no updated_at trigger (only items/subscriptions do), so set it
-    // explicitly on the conflict-update path; fresh inserts default it to now().
-    const reviewBody = typeof body.body === 'string' ? body.body.slice(0, 2000) : null
-    await db
-      .insert(reviews)
-      .values({
-        itemSlug: slug,
-        userId: user.id,
-        authorName: user.username ?? null,
-        rating,
-        body: reviewBody,
-      })
-      .onConflictDoUpdate({
-        target: [reviews.itemSlug, reviews.userId],
-        set: {
-          authorName: user.username ?? null,
-          rating,
-          body: reviewBody,
-          updatedAt: sql`now()`,
-        },
-      })
-    const rows = await db.select({ rating: reviews.rating }).from(reviews).where(eq(reviews.itemSlug, slug))
-    const count = rows.length
-    const avg = count > 0 ? rows.reduce((s, r) => s + r.rating, 0) / count : 0
-    const rounded = Math.round(avg * 10) / 10
-    await db.update(items).set({ rating: String(rounded), reviewCount: count }).where(eq(items.slug, slug))
-    return c.json({ ok: true, rating: rounded, reviewCount: count })
-  } catch {
-    return c.json({ error: 'Failed to submit review' }, 500)
-  }
-})
-
-// Version history for an item (most recent first). Recorded by the registry sync.
-app.get('/api/items/:slug/versions', async (c) => {
-  const slug = c.req.param('slug')
-  try {
-    const db = getDb(c.env)
-    const data = await db
-      .select({ version: itemVersions.version, published_at: itemVersions.publishedAt })
-      .from(itemVersions)
-      .where(eq(itemVersions.itemSlug, slug))
-      .orderBy(desc(itemVersions.publishedAt))
-      .limit(50)
-    return c.json({ versions: data })
-  } catch {
-    return c.json({ error: 'Failed to load versions' }, 500)
-  }
-})
-
-app.get('/api/publishers/:slug', async (c) => {
-  const slug = c.req.param('slug')
-  const [publisherResult, itemsResult] = await Promise.all([
-    getPublisherBySlug(c.env, slug),
-    getPublisherItems(c.env, slug),
-  ])
-
-  if (publisherResult.error) return c.json({ error: 'Failed to fetch publisher' }, 500)
-  if (!publisherResult.data) return c.json({ error: 'Not found' }, 404)
-  return c.json({ publisher: publisherResult.data, items: itemsResult.data })
-})
-
-// ── Publisher (authenticated) ────────────────────────────────────────────────
-
-// The authenticated publisher's own items (any status), for their dashboard.
-app.get('/api/me/items', async (c) => {
-  const user = await getAuthUser(c.env, c.req.header('Authorization'))
-  if (!user) return c.json({ error: 'Unauthorized' }, 401)
-  if (!user.username) return c.json({ error: 'GitHub username not found' }, 422)
-  const { data, error } = await getMyItems(c.env, user.username)
-  if (error) return c.json({ error: 'Failed to fetch items' }, 500)
-  return c.json({ items: data })
-})
+app.route(
+  '/',
+  favoriteRoutes({
+    db: (c) => getDb(c.env as DbEnv),
+    user: (c) => getAuthUser(c.env as AuthEnv, c.req.header('Authorization')),
+    reader: catalogReader,
+    supplement: searchSupplement,
+  })
+)
 
 // ── Billing (Waffo Pancake, Merchant of Record) ──────────────────────────────
 
 // Create a Pro checkout session and return its hosted checkout URL.
-// Body: { period?: 'monthly' | 'yearly', email?: string, successUrl?: string }
+// Body: { period?: 'monthly' | 'yearly' | 'lifetime', email?: string, trial?: boolean }
+// The post-payment redirect comes only from WAFFO_CHECKOUT_SUCCESS_URL: a URL taken
+// from the request body would let anyone send buyers to their own site.
 app.post('/api/billing/checkout', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as {
     period?: BillingPlan
     email?: string
-    successUrl?: string
     trial?: boolean
   }
   const period: BillingPlan =
@@ -220,7 +126,7 @@ app.post('/api/billing/checkout', async (c) => {
   if (user) metadata['userId'] = user.id
   if (buyerEmail) metadata['buyerEmail'] = buyerEmail
 
-  const successUrl = body.successUrl ?? checkoutSuccessUrl(c.env)
+  const successUrl = checkoutSuccessUrl(c.env)
   // Echoed back on webhooks (event.data.orderMetadata) to bind the subscription.
   const orderMetadata = Object.keys(metadata).length > 0 ? metadata : undefined
 
@@ -254,8 +160,8 @@ app.post('/api/billing/checkout', async (c) => {
       ...(withTrial !== undefined ? { withTrial: false } : {}),
     })
     return c.json({ checkoutUrl: session.checkoutUrl, sessionId: session.sessionId })
-  } catch {
-    return c.json({ error: 'Failed to create checkout session' }, 502)
+  } catch (e) {
+    return fail(c, 502, 'Failed to create checkout session', e)
   }
 })
 
@@ -274,11 +180,9 @@ app.post('/api/webhooks/waffo', async (c) => {
 
   try {
     if (await isWebhookProcessed(c.env, event.id)) return c.text('OK')
-    const record = subscriptionRecordFromEvent(event)
-    if (record) await upsertSubscription(c.env, record)
-    await markWebhookProcessed(c.env, event.id, event.eventType)
-  } catch {
-    return c.json({ error: 'Webhook processing failed' }, 500)
+    await recordWebhook(c.env, event.id, event.eventType, subscriptionRecordFromEvent(event))
+  } catch (e) {
+    return fail(c, 500, 'Webhook processing failed', e)
   }
   return c.text('OK')
 })
@@ -291,8 +195,88 @@ app.get('/api/me/entitlements', async (c) => {
   try {
     const plan = await getPlanByUserId(c.env, user.id)
     return c.json({ plan })
+  } catch (e) {
+    return fail(c, 500, 'Failed to resolve entitlements', e)
+  }
+})
+
+type SubscriptionRow = NonNullable<Awaited<ReturnType<typeof getSubscriptionByUserId>>>
+
+// The signed-in user and their subscription row, or the response to send instead.
+async function mySubscription(c: Context<Env>): Promise<{ userId: string; row: SubscriptionRow | undefined } | Response> {
+  const user = await getAuthUser(c.env, c.req.header('Authorization'))
+  if (!user) return c.json({ error: 'Unauthorized' }, 401)
+  try {
+    return { userId: user.id, row: await getSubscriptionByUserId(c.env, user.id) }
+  } catch (e) {
+    return fail(c, 500, 'Failed to read subscription', e)
+  }
+}
+
+function waffoClient(c: Context<Env>) {
+  try {
+    return getWaffoClient(c.env)
   } catch {
-    return c.json({ error: 'Failed to resolve entitlements' }, 500)
+    return null
+  }
+}
+
+// The signed-in user's subscription for the dashboard: { subscription }, null
+// for a user who never bought one.
+app.get('/api/me/subscription', async (c) => {
+  const me = await mySubscription(c)
+  if (me instanceof Response) return me
+  return c.json({ subscription: me.row ? subscriptionView(me.row) : null })
+})
+
+const STORED_STATUSES: readonly string[] = ['active', 'canceling', 'canceled'] satisfies SubscriptionStatus[]
+
+// Cancel (at period end) or resume the subscription through a Waffo customer
+// session, then return the subscription as it now stands.
+for (const action of ['cancel', 'resume'] as const) {
+  app.post(`/api/me/subscription/${action}`, async (c) => {
+    const me = await mySubscription(c)
+    if (me instanceof Response) return me
+    if (!me.row) return c.json({ error: 'No subscription' }, 404)
+    const view = subscriptionView(me.row)
+    if (action === 'cancel' ? !canCancel(view) : !canResume(view)) {
+      return c.json({ error: action === 'cancel' ? 'Subscription cannot be canceled' : 'Subscription is not canceling' }, 409)
+    }
+    const client = waffoClient(c)
+    if (!client) return c.json({ error: 'Billing not configured' }, 501)
+    let status: string
+    try {
+      status = await (action === 'cancel' ? cancelSubscription : resumeSubscription)(client, me.userId, me.row)
+    } catch (e) {
+      return fail(c, 502, `Failed to ${action} subscription`, e)
+    }
+    if (STORED_STATUSES.includes(status)) {
+      try {
+        await setSubscriptionStatus(c.env, me.row.waffoOrderId, status as SubscriptionStatus)
+        view.status = status as SubscriptionStatus
+      } catch (e) {
+        // Waffo has applied the change; its webhook records it.
+        logError(c, 'Failed to record subscription status', e)
+      }
+    }
+    return c.json({ subscription: view })
+  })
+}
+
+// A link that signs the user into the store's Waffo customer portal (orders,
+// subscriptions, payments). It carries a bearer token: not cached, not logged.
+app.post('/api/me/subscription/portal', async (c) => {
+  const me = await mySubscription(c)
+  if (me instanceof Response) return me
+  if (!me.row) return c.json({ error: 'No subscription' }, 404)
+  const client = waffoClient(c)
+  if (!client) return c.json({ error: 'Billing not configured' }, 501)
+  try {
+    const portalUrl = await customerPortalUrl(client, me.userId, me.row)
+    c.header('Cache-Control', 'no-store')
+    return c.json({ portalUrl })
+  } catch (e) {
+    return fail(c, 502, 'Failed to open the billing portal', e)
   }
 })
 
@@ -303,7 +287,7 @@ app.get('/api/entitlements', async (c) => {
   try {
     const plan = await getPlanByEmail(c.env, email)
     return c.json({ plan })
-  } catch {
-    return c.json({ error: 'Failed to resolve entitlements' }, 500)
+  } catch (e) {
+    return fail(c, 500, 'Failed to resolve entitlements', e)
   }
 })

@@ -1,71 +1,83 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useState } from 'react'
 import type { LocalRelayConfig, RecentRequestRow } from '@as/types'
-import { X } from 'lucide-react'
 import { callRpc } from '../lib/rpc'
 import { useT } from '../i18n'
+import { agentLabel } from '../lib/usage'
+import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from './ui/dialog'
+import { Badge } from './ui/badge'
+import { Button } from './ui/button'
+import { EmptyState, LoadingRows } from './ui/states'
+import { cn } from './ui/cn'
 
 interface ProxyLogModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-function statusColor(row: RecentRequestRow): string {
-  if (row.statusCode < 400) return 'var(--green)'
-  if (row.isFallback) return 'var(--amber)'
-  return 'var(--red)'
+function dotColor(row: RecentRequestRow): string {
+  if (row.statusCode < 400) return 'bg-provider'
+  if (row.isFallback) return 'bg-warn'
+  return 'bg-bad'
+}
+
+function timeLabel(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 export function ProxyLogModal({ open, onOpenChange }: ProxyLogModalProps) {
   const t = useT()
-  const [rows, setRows] = useState<RecentRequestRow[]>([])
+  const [rows, setRows] = useState<RecentRequestRow[] | null>(null)
   const [localConfigs, setLocalConfigs] = useState<LocalRelayConfig[]>([])
 
   useEffect(() => {
     if (!open) return
-    callRpc<RecentRequestRow[]>('getRecentRequests', [{ limit: 20 }]).then(setRows)
-    callRpc<LocalRelayConfig[]>('listLocalConfigs').then(setLocalConfigs)
+    setRows(null)
+    callRpc<RecentRequestRow[]>('getRecentRequests', [{ limit: 50 }]).then(setRows, () => setRows([]))
+    callRpc<LocalRelayConfig[]>('listLocalConfigs').then(setLocalConfigs, () => undefined)
   }, [open])
 
   const addr = `127.0.0.1${localConfigs[0] ? `:${localConfigs[0].port}` : ''}`
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-[60] max-h-[85vh] w-[620px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-store-border bg-store-content p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <Dialog.Title className="text-lg font-semibold text-store-text">{t('proxyLog.title')}</Dialog.Title>
-              <p className="mt-0.5 font-mono text-xs text-store-text-3">{addr} · {t('proxyLog.sub')}</p>
-            </div>
-            <Dialog.Close aria-label={t('window.close')} className="text-store-text-2 hover:text-store-text">
-              <X size={18} />
-            </Dialog.Close>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            {rows.map((row) => (
-              <div key={row.id} className="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-store-panel">
-                <span className="h-[7px] w-[7px] flex-shrink-0 rounded-full" style={{ background: statusColor(row) }} />
-                <span className="w-[58px] flex-shrink-0 font-mono text-[11px] text-store-text-3">{row.createdAt}</span>
-                <span className="w-[92px] flex-shrink-0 text-[11.5px] font-semibold text-store-text-2">{row.target}</span>
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-store-text">{row.model}</span>
-                <span className="font-mono text-[11px] text-store-accent">→ {row.providerSlug}</span>
-                {row.isFallback ? (
-                  <span
-                    className="rounded text-[9.5px] font-bold text-store-amber"
-                    style={{ background: 'rgba(240,179,74,0.16)', padding: '1px 6px' }}
-                  >
-                    {t('proxyLog.fallback')}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent width="wide">
+        <DialogBody>
+          <DialogTitle>{t('proxyLog.title')}</DialogTitle>
+          <DialogDescription>
+            <span className="font-mono text-xs">{addr}</span> · {t('proxyLog.sub')}
+          </DialogDescription>
+          {rows === null ? (
+            <LoadingRows rows={4} label={t('ui.loading')} />
+          ) : rows.length === 0 ? (
+            <EmptyState title={t('proxyLog.empty')} />
+          ) : (
+            <ul className="flex flex-col overflow-hidden rounded-box border border-line">
+              {rows.map((row) => (
+                <li key={row.id} className="flex items-center gap-2.5 border-b border-line px-3 py-2 text-xs last:border-b-0">
+                  <span aria-hidden className={cn('h-[7px] w-[7px] flex-none rounded-full', dotColor(row))} />
+                  <span className="w-[108px] flex-none font-mono text-[11px] text-fg-3">{timeLabel(row.createdAt)}</span>
+                  <span className="w-[84px] flex-none font-semibold text-fg-2">{agentLabel(row.target)}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono">{row.model}</span>
+                  <span className="font-mono text-[11px] text-fg-2">→ {row.providerSlug}</span>
+                  {row.isFallback && <Badge tone="warn">{t('proxyLog.fallback')}</Badge>}
+                  <span className={cn('w-[34px] flex-none text-right font-mono text-[11px]', row.statusCode < 400 ? 'text-fg-3' : 'text-bad')}>
+                    {row.statusCode}
                   </span>
-                ) : null}
-                <span className="w-[52px] flex-shrink-0 text-right font-mono text-[11px] text-store-text-3">{row.latencyMs}ms</span>
-              </div>
-            ))}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+                  <span className="w-[56px] flex-none text-right font-mono text-[11px] text-fg-3">{row.latencyMs}ms</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button>{t('ui.close')}</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

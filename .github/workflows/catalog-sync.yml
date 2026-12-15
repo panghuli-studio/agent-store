@@ -1,0 +1,146 @@
+name: catalog-sync
+
+# Reads the skill directories (skills.sh boards, ClawHub, SkillHub) into discovery.db,
+# scans the GitHub skill repos they lead to, syncs the MCP Registry and built-in
+# providers into catalog.db, and publishes catalog.db.gz (which the API downloads,
+# CATALOG_URL), discovery.db.gz and report.json as assets of the `catalog` release.
+# Both previous files are the starting point. Only main publishes; other refs and
+# dry runs keep the results as a workflow artifact. Skills the API's search lookups
+# found are read from FINDS_URL into discovery.db, so their repos get scanned too.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Re-read every source from scratch instead of incrementally
+        type: boolean
+        default: false
+      allow-shrink:
+        description: Publish even if the catalog shrank below 80% of the previous one
+        type: boolean
+        default: false
+      dry-run:
+        description: Do not publish; keep the results as a workflow artifact
+        type: boolean
+        default: false
+      seed-run:
+        description: Start from the artifact of this earlier run instead of the release (run id)
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalog-sync
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: catalog
+  FINDS_URL: https://agent-store.tail1eafd1.ts.net/api/discovery/export
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # FINDS_URL is on the tailnet only (home-lab svc:agent-store).
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:agent-store-ci
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @as/api...
+
+      - name: Download the previous run's files
+        if: inputs.seed-run
+        uses: actions/download-artifact@v4
+        with:
+          name: catalog-sync
+          path: work
+          run-id: ${{ inputs.seed-run }}
+          github-token: ${{ github.token }}
+
+      - name: Download the previous catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEEDED: ${{ inputs.seed-run && 'true' || 'false' }}
+        run: |
+          mkdir -p work
+          if [ "$SEEDED" = true ]; then
+            gunzip --force work/catalog.db.gz work/discovery.db.gz
+          else
+            # No release yet starts from scratch; any other failure stops here.
+            if ! assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.assets[].name' 2>&1); then
+              if grep -q 'HTTP 404' <<<"$assets"; then assets=''; else echo "$assets"; exit 1; fi
+            fi
+            for f in catalog.db discovery.db; do
+              if grep -qx "$f.gz" <<<"$assets"; then
+                # Listed but not downloadable must fail: starting empty would publish over the history.
+                gh release download "$RELEASE_TAG" --pattern "$f.gz" --dir work
+                gunzip work/"$f".gz
+              else
+                echo "No previous $f; this run starts it from scratch."
+              fi
+            done
+          fi
+          ls -l work
+
+      - name: Sync
+        working-directory: apps/api
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FULL: ${{ inputs.full && '--full' || '' }}
+          MIN_RATIO: ${{ inputs.allow-shrink && '0' || '0.8' }}
+        run: |
+          set +e
+          # shellcheck disable=SC2086
+          bun run sync:catalog --db ../../work/catalog.db --discovery ../../work/discovery.db --min-ratio "$MIN_RATIO" \
+            --report-md ../../work/report.md --report-json ../../work/report.json --finds-url "$FINDS_URL" $FULL
+          status=$?
+          set -e
+          if [ -f ../../work/report.md ]; then cat ../../work/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          for f in catalog.db discovery.db; do
+            if [ -f ../../work/$f ]; then
+              echo "$f: $(du -h ../../work/$f | cut -f1) before compression" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          if [ "$status" -eq 2 ]; then echo "::error::The new catalog shrank below the guard; not published."; fi
+          exit "$status"
+
+      - name: Compress
+        run: |
+          gzip -9 --keep --force work/catalog.db work/discovery.db
+          ls -l work
+
+      - name: Keep the results
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-sync
+          path: |
+            work/catalog.db.gz
+            work/discovery.db.gz
+            work/report.json
+            work/report.md
+          retention-days: 14
+
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && !inputs.dry-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Never "latest": the store's download page resolves the desktop app from the latest release.
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Catalog data" \
+              --notes "Machine-published catalog.db.gz for the API (CATALOG_URL). Rebuilt by the catalog-sync workflow; do not edit."
+          fi
+          gh release upload "$RELEASE_TAG" work/catalog.db.gz work/discovery.db.gz work/report.json --clobber
