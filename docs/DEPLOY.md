@@ -245,6 +245,8 @@ API 已接入：`POST /api/billing/checkout` 建订单，`POST /api/webhooks/waf
 
 Waffo 的 webhook 地址是 `https://agent-store-test-webhook.panghuli.tech/api/webhooks/waffo`，`apps/api/scripts/waffo-setup.ts` 默认就配这个地址。脚本按名称找 `AgentStore` 店铺（同一商户下还有其他项目的店铺），已有的订阅商品直接沿用，已有的 webhook 只改地址，可以重复执行。先加 `--dry-run` 看它会改什么：
 
+当前源码的收费阻断尚未解除，设置脚本（包括 `--dry-run`）会在发起任何 Waffo 请求前拒绝执行。以下命令仅说明将来完成商户审定、单独批准源码启用后的配置方式；解除时还须审定生产环境、商店绑定和验签策略，不能只替换密钥或切换常量。
+
 ```sh
 pnpm --filter @as/types build
 cd apps/api && WAFFO_MERCHANT_ID=… WAFFO_PRIVATE_KEY_BASE64=… bun run scripts/waffo-setup.ts --dry-run

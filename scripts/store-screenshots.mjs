@@ -139,7 +139,7 @@ for (const locale of LOCALES) {
         if (p.name === 'pricing') {
           const plan = page.getByRole('region', { name: 'Pro' })
           if (await plan.getByRole('button').count()) throw new Error('Unapproved checkout actions remain visible')
-          if (!(await page.getByRole('status').isVisible())) throw new Error('Billing-disabled status is missing')
+          if (!(await page.getByRole('main').getByRole('status').isVisible())) throw new Error('Billing-disabled status is missing')
         }
         await page.evaluate(() => document.fonts.ready)
         await page.screenshot({ path: file, fullPage: !p.click && !p.viewport })
