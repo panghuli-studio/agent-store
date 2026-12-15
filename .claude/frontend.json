@@ -1,0 +1,20 @@
+{
+  "app": "apps/store",
+  "dev": false,
+  "url": "http://localhost:3000",
+  "pages": [
+    "/",
+    "/terms",
+    "/privacy"
+  ],
+  "widths": [
+    390,
+    820,
+    1440
+  ],
+  "locales": [
+    "zh",
+    "en"
+  ],
+  "workflow": "store-screenshots.yml"
+}
