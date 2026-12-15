@@ -259,6 +259,15 @@ make db-reset  # 删掉本地 app.db 重建
 
 `apps/store/.env.local` 要填 `BETTER_AUTH_SECRET` 和一个回调指向 `http://localhost:3000/api/auth/callback/github` 的 GitHub OAuth App。
 
+### 本机凭据
+
+本机凭据的维护源在同级 home-lab 仓库的 `../home-lab/projects/agent-store/secrets/`，按该仓库的加密与访问规则管理。不在本仓库另建 `.secrets/` 或指向它的符号链接，也不把真值写入代码、文档或日志。
+
+该目录分别保存模型提供方输入、Apple 签名材料、GitHub 与 Google 配置、Waffo 配置及部署环境文件。开发环境输入的维护副本在 `workspace/.env.local` 与 `workspace/apps/store/.env.local`；本仓库运行所需的 `.env.local` 仍应被本仓库忽略。同步前核对目标环境和既有文件，不能用示例或旧副本覆盖当前值。
+
+本机文件、GitHub Actions secrets 与集群运行配置是不同的消费位置；目录存在不代表它们已同步。更新凭据时按既有注入流程分别核对，不在业务仓库保存明文或输出内容。
+
+
 ## 测试
 
 - `unit` 工作流：对改动影响到的包做类型检查、lint 和测试，API 也在里面。API 的测试文件逐个单独进程跑（`app.test.ts` 用 `mock.module` 替换了查询模块，Bun 的模块 mock 在同一进程里对所有文件生效），连库测试用临时目录里的 `app.db`，不需要数据库服务。`app-db.test.ts` 还会用 Node 跑商店的 `lib/app-db.ts`，和 API 同时写同一个库。
