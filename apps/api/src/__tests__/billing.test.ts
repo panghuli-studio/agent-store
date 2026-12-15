@@ -106,7 +106,7 @@ test('subscriptionRecordFromEvent builds an active record for a one-time (lifeti
 })
 
 test('subscriptionRecordFromEvent returns null for refunds', () => {
-  expect(subscriptionRecordFromEvent(makeEvent('refund.succeeded'))).toBeNull()
+  expect(subscriptionRecordFromEvent(makeEvent('refund.succeeded', { paymentId: 'PAY_1' }))).toBeNull()
 })
 
 test('planForSubscription grants the plan while active-ish, else free', () => {
@@ -130,4 +130,14 @@ test('only an active subscription can be canceled, and only a canceling one resu
   expect(canCancel({ status: 'past_due', period: 'monthly' })).toBe(false)
   expect(canResume({ status: 'canceling' })).toBe(true)
   expect(canResume({ status: 'canceled' })).toBe(false)
+})
+
+
+test('a completed-tag refund does not establish a lifetime purchase', () => {
+  const event = makeEvent('refund.succeeded')
+  Object.assign(event.data, {
+    orderStatus: 'completed', paymentId: 'PAY_1', refundStatus: 'succeeded',
+    refundedAmount: '129.00', originalChargedAmount: '129.00',
+  })
+  expect(subscriptionRecordFromEvent(event)).toBeNull()
 })

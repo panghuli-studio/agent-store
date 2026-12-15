@@ -124,6 +124,23 @@ for (const locale of LOCALES) {
           await page.locator('[data-item-drawer]').waitFor({ timeout: 30_000 })
           await page.waitForLoadState('networkidle')
         }
+        if (['landing', 'pricing', 'terms', 'privacy'].includes(p.name)) {
+          const support = page.locator('footer a[href="mailto:agent-store@panghuli.tech"]')
+          if (!(await support.isVisible())) throw new Error('Public footer support link is missing')
+        }
+        if (p.name === 'terms' || p.name === 'privacy') {
+          const article = page.locator('article.legal')
+          const title = await article.locator('h1').innerText()
+          const expected = locale === 'zh' ? '测试准备稿' : 'test preparation draft'
+          if (await article.getAttribute('lang') !== locale || !title.includes(expected)) throw new Error('Legal document language does not match the site')
+          if (!(await article.locator('a[href="mailto:agent-store@panghuli.tech"]').isVisible())) throw new Error('Legal support link is missing')
+          if (!(await article.getByRole('note').isVisible())) throw new Error('Merchant-readiness notice is missing')
+        }
+        if (p.name === 'pricing') {
+          const plan = page.getByRole('region', { name: 'Pro' })
+          if (await plan.getByRole('button').count()) throw new Error('Unapproved checkout actions remain visible')
+          if (!(await page.getByRole('main').getByRole('status').isVisible())) throw new Error('Billing-disabled status is missing')
+        }
         await page.evaluate(() => document.fonts.ready)
         await page.screenshot({ path: file, fullPage: !p.click && !p.viewport })
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

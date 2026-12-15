@@ -32,6 +32,7 @@ export const subscriptions = sqliteTable('subscriptions', {
   // As Waffo sends them: 'monthly' / 'yearly', or 'lifetime' for the one-time order.
   billingPeriod: text('billing_period'),
   currentPeriodEnd: text('current_period_end'),
+  lifetimePaymentId: text('lifetime_payment_id'),
   createdAt: timestamp('created_at').notNull().default(isoNow),
   updatedAt: timestamp('updated_at').notNull().default(isoNow),
 }, (t) => [
@@ -49,6 +50,22 @@ export const processedWebhooks = sqliteTable('processed_webhooks', {
   eventType: text('event_type').notNull(),
   processedAt: timestamp('processed_at').notNull().default(isoNow),
 })
+
+export const paymentRefunds = sqliteTable('payment_refunds', {
+  refundId: text('refund_id').notNull(),
+  paymentId: text('payment_id').notNull(),
+  orderId: text('order_id').notNull(),
+  storeId: text('store_id').notNull(),
+  mode: text('mode').notNull(),
+  currency: text('currency').notNull(),
+  amount: text('amount'),
+  originalAmount: text('original_amount'),
+  eventTimestamp: timestamp('event_timestamp').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.storeId, t.mode, t.refundId] }),
+  check('payment_refunds_mode_check', sql`${t.mode} IN ('test', 'prod')`),
+  index('payment_refunds_payment_idx').on(t.storeId, t.mode, t.orderId, t.paymentId),
+])
 
 // ── Search supplement ────────────────────────────────────────────────────────
 // What a search lookup on other skill directories found (src/catalog/found-store.ts).

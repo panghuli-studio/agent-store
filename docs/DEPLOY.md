@@ -238,16 +238,31 @@ API 已接入：`POST /api/billing/checkout` 建订单，`POST /api/webhooks/waf
 | 变量 | 用途 |
 |---|---|
 | `WAFFO_MERCHANT_ID` | 商户 ID |
+| `WAFFO_STORE_ID` | 当前测试商店 ID，webhook 验签后必须匹配；缺配置返回 503，跨店返回 403，均不读写账本。平台公钥在同一环境的所有商店共享，验签不能代替本店绑定 |
 | `WAFFO_PRIVATE_KEY_BASE64` | RSA 私钥（base64） |
 | `WAFFO_PRODUCT_ID_PRO_MONTHLY` / `WAFFO_PRODUCT_ID_PRO_YEARLY` / `WAFFO_PRODUCT_ID_LIFETIME` | 产品 ID |
 | `WAFFO_CHECKOUT_SUCCESS_URL` | 付款后跳转。只认这个配置，请求体里的地址会被忽略 |
 
 Waffo 的 webhook 地址是 `https://agent-store-test-webhook.panghuli.tech/api/webhooks/waffo`，`apps/api/scripts/waffo-setup.ts` 默认就配这个地址。脚本按名称找 `AgentStore` 店铺（同一商户下还有其他项目的店铺），已有的订阅商品直接沿用，已有的 webhook 只改地址，可以重复执行。先加 `--dry-run` 看它会改什么：
 
+当前源码的收费阻断尚未解除，设置脚本（包括 `--dry-run`）会在发起任何 Waffo 请求前拒绝执行。以下命令仅说明将来完成商户审定、单独批准源码启用后的配置方式；解除时还须审定生产环境、商店绑定和验签策略，不能只替换密钥或切换常量。
+
 ```sh
 pnpm --filter @as/types build
 cd apps/api && WAFFO_MERCHANT_ID=… WAFFO_PRIVATE_KEY_BASE64=… bun run scripts/waffo-setup.ts --dry-run
 ```
+
+### 正式收费的发布阻断
+
+当前只有上文所述测试环境；源码中的产品、付款入口或 Waffo 审核历史都不能证明商店已获准正式营业。正式收费前必须同时确认经营者法定身份、可公开的营业地址与税务身份，以及本商店实际生效的商户协议、退款规则和开票/税务/拒付责任。未确认时不能把测试私钥或产品替换为生产配置，也不能据此宣称生产商户已激活。
+
+当前实现使用共享 SQLite `app.db` 和 `@waffo/pancake-ts` 客户门户。法律页面需要按现有方向 C 与这套实际数据流维护，不恢复旧 Postgres/Neon/Vercel 的部署描述。条款和隐私政策按当前界面语言显示匹配的中英测试准备稿，明确未开放真实收费及经营事项待确认；共用页脚与法律页提供客服邮件入口。公开经营前须用确认后的事实完成正式文本与实际页面验收，不能以 URL 可访问代替页面验收。
+
+退款申请目前须由客服核验订单并按商户协议处理。Waffo 的[退款文档](https://docs.waffo.ai/features/refunds)明确说明：客户令牌的 `createRefundTicket()` 目前返回 403；商户 API 发起退款会自动批准。不能把商户退款 API 包装成买家提交待审核申请。服务器创建的[客户门户](https://docs.waffo.ai/merchant/customer-portal)目前只能查看退款单，不构成本产品的退款申请入口。
+
+退款记录按商店、环境和付款隔离写入共享 SQLite，仅以已验证 `order.completed` 记录及对应付款标识确认终身买断，再按同一付款累计，达到实际收款额才撤回该买断权益；退款的 `orderStatus` 不用于推定买断。首次退款只记账，迟到购单会重新核对账本，已知月付/年付不重分类；缺少已验证购单或付款绑定的旧记录待核对，不推定撤权。失败、部分、其他付款、重放及较早的购单事件不应误改当前权益。缺少实际退款或收款金额时保留记录，不凭目录价推算全额。订阅退款仅记账，不自动取消后续续费或套用尚未批准的权益政策；正式收费前须确认政策并完成对应验收。[Webhook 协议](https://docs.waffo.ai/api-reference/webhooks)支持部分退款、多次退款及订阅的单次续费退款；退款不会自动取消订阅。不能收到任意 `refund.succeeded` 就把整个订阅设为取消。
+
+支付启用在源码 `billing-availability.ts` 中固定关闭：checkout 返回 503，商户 SDK 构造入口拒绝执行（包括设置脚本），没有环境变量可以解除；webhook 只用 test 平台公钥验签并拒绝 prod 模式，再核对 `WAFFO_STORE_ID` 才允许读取或写入账本。Waffo 商户密钥本身绑定环境，不能靠 `X-Environment: test` 或配置标签证明密钥不是生产密钥，因此当前也不发起真实测试结账。上述事实、技术及中英页面验收均闭环后，解除阻断必须通过单独审定的源码变更。测试支付、真实退款、商店发布与生产配置变更仍须按各自授权操作，不因合并代码而获得授权。
 
 ## 本地开发
 

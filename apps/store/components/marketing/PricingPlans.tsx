@@ -6,6 +6,7 @@ import { Check } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { StoreClient } from '@as/sdk'
 import { PRICING, formatPrice, type BillingPeriod, type SubscriptionPeriod, type SubscriptionStatus } from '@as/types'
+import { SUPPORT_EMAIL } from '@/lib/support'
 import { getAuthToken } from '@/lib/auth/token'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:3001'
@@ -25,7 +26,7 @@ export interface OwnedPlan {
 
 // Checkout always opens a new Waffo order, so an owner is never offered one: a second
 // period or lifetime would be bought alongside the subscription, not instead of it.
-export function PricingPlans({ owned }: { owned: OwnedPlan | null }) {
+export function PricingPlans({ owned, billingEnabled }: { owned: OwnedPlan | null; billingEnabled: boolean }) {
   const t = useTranslations('site.pricing')
   const tm = useTranslations('site.marketing')
   const td = useTranslations('site.dashboard')
@@ -57,7 +58,7 @@ export function PricingPlans({ owned }: { owned: OwnedPlan | null }) {
 
   async function checkout(trial: boolean) {
     const key = trial ? `${period}-trial` : period
-    if (busy) return
+    if (!billingEnabled || busy) return
     setBusy(key)
     setError(false)
     try {
@@ -83,6 +84,7 @@ export function PricingPlans({ owned }: { owned: OwnedPlan | null }) {
             <span className="dim">{t('dim')}</span>
           </h1>
           <p className="lede mx-auto">{t('lede')}</p>
+          {!billingEnabled && <p role="status" className="notice mt-4">{t('unavailable')}</p>}
           <div className="mt-8">
             <div role="group" aria-label={t('period')} className="seg">
               {PERIODS.map((p) => (
@@ -126,6 +128,8 @@ export function PricingPlans({ owned }: { owned: OwnedPlan | null }) {
                   <Link href="/dashboard?tab=subscription" className="btn btn-primary">
                     {ownsLifetime ? t('viewPlan') : t('manage')}
                   </Link>
+                ) : !billingEnabled ? (
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className="btn btn-primary">{t('contact')}</a>
                 ) : lifetime ? (
                   <button type="button" onClick={() => checkout(false)} disabled={busy != null} className="btn btn-primary">
                     {busy === 'lifetime' ? t('working') : t('buy')}

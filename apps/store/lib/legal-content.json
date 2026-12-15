@@ -1,0 +1,180 @@
+{
+  "terms": {
+    "zh": {
+      "title": "服务条款（测试准备稿）",
+      "sections": [
+        {
+          "title": "当前状态与经营者",
+          "body": "Agent Store 目前仅用于测试准备，真实收费尚未开放。经营者法定名称、公开联系地址、税务身份及适用商户协议均待确认，正式启用前必须公布。本页不是已获准正式营业的声明。"
+        },
+        {
+          "title": "服务与账号",
+          "bullets": [
+            "本服务用于发现和管理 Claude Code / Codex 的技能、MCP 服务、供应商配置与本地代理。第三方资源由其作者维护，安装前请核对来源与许可证。",
+            "你可使用实际开放的 GitHub 或 Google 登录方式创建账号，并负责保护账号和自行配置的 API Key。请勿冒用他人身份或发布违法、侵权、恶意内容。"
+          ]
+        },
+        {
+          "title": "方案与价格",
+          "body": "Free 方案不收取订阅费。测试配置的 Pro 参考价格为 USD {monthly}/月、USD {yearly}/年或 USD {lifetime} 终身买断。当前不接受真实付款；正式启用后的币种、含税最终价格、产品范围及有效协议必须在结账前清楚展示。"
+        },
+        {
+          "title": "试用与续费",
+          "body": "测试配置的月付、年付方案提供可选 {days} 天试用；终身买断不适用。计划中的订阅按所选周期自动续费，试用结束后的收费条件必须在正式结账前明确告知并取得同意。页面显示测试参数不代表已开放付费或试用订单。"
+        },
+        {
+          "title": "取消与账单管理",
+          "body": "订阅管理的技术流程支持到期取消、撤回取消及进入 Waffo 客户门户。到期取消与立即退款是两件事，取消后是否仍享有权益以有效计费周期和生效协议为准。目前支付操作被关闭，这些测试流程不构成真实账单已被处理的承诺。"
+        },
+        {
+          "title": "付款与退款",
+          "body": "Waffo 是拟接入的付款服务。实际收款主体、开票、税务、退款和拒付责任须以本商店生效的协议及结账凭证确认。退款资格、期限及处理政策尚待确定，不承诺一律不退款或额外退款窗口，也不排除强制消费者权利。需要核验订单或提交退款问题时请使用本页客服邮件链接；当前通过客服核验处理退款问题，不提供自动退款入口。"
+        },
+        {
+          "title": "本地配置与备份",
+          "body": "本地代理会按你的配置把模型请求发送给相应上游。选择启用 GitHub 或 Git 备份时，你授权选定内容传到对应仓库；这不代表所有本地数据都会自动同步到商店账户。第三方服务的使用同时受其条款约束。"
+        },
+        {
+          "title": "法律事项待确认",
+          "body": "适用法律、争议处理、责任范围及经营者信息尚待确认，不能以本测试稿代替正式法律文本或商户协议。正式收费须先完成这些事项及公开页面验收，并通过单独批准的发布变更。"
+        }
+      ]
+    },
+    "en": {
+      "title": "Terms of Service (test preparation draft)",
+      "sections": [
+        {
+          "title": "Status and operator",
+          "body": "Agent Store is currently in test preparation. Real billing is not enabled. The operator’s legal name, public contact address, tax identity and applicable merchant agreement are pending confirmation and must be published before launch. This page does not claim approval to operate commercially."
+        },
+        {
+          "title": "Service and accounts",
+          "bullets": [
+            "The service helps discover and manage skills, MCP services, provider configurations and a local relay for Claude Code / Codex. Third-party authors maintain their resources; check their sources and licenses before installation.",
+            "You may create an account through the GitHub or Google sign-in methods actually offered. Protect your account and your own API keys. Do not impersonate others or publish unlawful, infringing or malicious content."
+          ]
+        },
+        {
+          "title": "Plans and prices",
+          "body": "Free has no subscription fee. The test configuration lists Pro reference prices of USD {monthly}/month, USD {yearly}/year or USD {lifetime} for a lifetime purchase. Real payments are not accepted. Before commercial checkout, the currency, final tax-inclusive price, product scope and effective agreement must be clearly disclosed."
+        },
+        {
+          "title": "Trials and renewal",
+          "body": "The monthly and yearly test configurations offer an optional {days}-day trial; lifetime purchases do not. The planned subscriptions renew for the selected period. Charges after a trial must be disclosed and accepted before commercial checkout. Displaying test parameters does not mean paid orders or trials are currently available."
+        },
+        {
+          "title": "Cancellation and billing management",
+          "body": "The prepared billing flow supports cancellation at period end, withdrawing a cancellation and opening the Waffo customer portal. Cancellation and a refund are separate actions; access after cancellation depends on the applicable paid period and effective agreement. Payment operations are currently disabled, so these test flows do not promise that a real bill has been changed."
+        },
+        {
+          "title": "Payments and refunds",
+          "body": "Waffo is the intended payment service. The actual seller, invoicing, tax, refund and chargeback responsibilities must be confirmed by this store’s effective agreement and checkout receipt. Refund eligibility, time limits and policy remain pending. This draft promises neither a blanket no-refund rule nor an additional refund window and does not exclude mandatory consumer rights. Use the support email link below for order verification or refund questions. Refund questions are handled through verified support requests, not an automatic refund entry point."
+        },
+        {
+          "title": "Local configuration and backups",
+          "body": "The local relay sends model requests to the upstream services you configure. If you enable GitHub or Git backup, you authorize the selected content to be sent to that repository. This does not mean all local data automatically synchronizes to your store account. Third-party services are also subject to their own terms."
+        },
+        {
+          "title": "Legal matters pending",
+          "body": "Governing law, dispute handling, liability terms and operator details remain pending. This test draft does not replace final legal texts or a merchant agreement. Real billing requires those matters and public-page acceptance to be completed, followed by a separately approved release change."
+        }
+      ]
+    }
+  },
+  "privacy": {
+    "zh": {
+      "title": "隐私政策（测试准备稿）",
+      "sections": [
+        {
+          "title": "范围与当前状态",
+          "body": "本稿说明 Agent Store 测试服务的已实现数据流程。真实收费尚未启用；经营者法定身份、正式联系地址及生产处理规则仍待确认，正式启用前必须公布。"
+        },
+        {
+          "title": "账号、会话与收藏",
+          "bullets": [
+            "你选择 GitHub 或 Google 登录时，我们保存必要的账户资料（如提供方标识、邮箱、名称与头像）及登录会话，用于认证和显示账号。收藏记录以账号关联的资源编号和时间保存。",
+            "桌面登录会在服务器登记设备会话；客户端将会话凭据保存到操作系统的凭据存储中。退出会删除本机凭据并撤销对应会话，离线撤销会在恢复连接后补做。"
+          ]
+        },
+        {
+          "title": "订单与退款数据",
+          "body": "付款集成准备保存订单、付款、退款和买家标识，关联邮箱、金额、币种、订阅状态和事件时间，以核对账单和权益。当前只处理经测试环境签名核验的事件，不接受真实收费；我们不直接收集完整银行卡凭证。正式支付服务的责任分工仍须以生效商户协议确认。"
+        },
+        {
+          "title": "本地内容与可选备份",
+          "body": "资源、供应商配置、API Key 和本地用量由客户端管理。本地代理为完成你发起的调用，会向你配置的上游发送相应请求和鉴权资料。选择启用 GitHub 或 Git 备份后，选定内容会传至你授权的仓库；这不代表所有本机内容都会上传商店。请审阅备份内容和上游服务的隐私规则。"
+        },
+        {
+          "title": "安装状态与补充搜索",
+          "bullets": [
+            "网页在浏览器中直接询问本机客户端的条目安装状态，只用于显示“已安装”，不会把安装清单传到商店服务器。",
+            "补充搜索只有在你本次点击确认后才把搜索词发给界面列出的技能目录（如 ClawHub、腾讯 SkillHub、SkillsMP），不发送你的账号、Cookie 或客户端 IP。服务器只保存搜索词摘要用于缓存，不保存搜索原文。"
+          ]
+        },
+        {
+          "title": "服务商与处理位置",
+          "body": "GitHub、Google 提供登录；GitHub 或你指定的 Git 服务可承载你启用的备份。Waffo 是拟使用的付款服务。当前测试后端在美国的受控主机运行，账户和业务数据保存在我们的受控后端；Cloudflare 承担公开入口等基础设施。第三方可能在其他国家或地区处理数据，正式上线的处理位置、责任及规则须在启用前核实并公布。"
+        },
+        {
+          "title": "统计与 Cookie",
+          "body": "服务使用必要的登录 Cookie 和安全、运行日志。当前测试未提供 Vercel Analytics / Speed Insights 访问与性能统计服务；启用统计前须核实发送内容、更新本政策并满足适用告知或同意要求。本服务未提供跨站广告追踪功能。"
+        },
+        {
+          "title": "保留、安全与请求",
+          "body": "我们使用访问控制、加密传输和受保护的会话存储。访问、更正、导出或删除账户及关联数据的请求通过下方客服邮件核验后人工处理，不是立即完成的自助功能。正式保留期限、备份删除安排和依法保留的范围仍待确认并须在生产启用前公布；本稿不承诺尚未实现的删除时限。"
+        },
+        {
+          "title": "变更与联系",
+          "body": "数据流程、处理方或规则改变时，应先更新本政策并按适用要求告知。对数据或本稿有疑问，请使用下方可点击的客服邮件链接。"
+        }
+      ]
+    },
+    "en": {
+      "title": "Privacy Policy (test preparation draft)",
+      "sections": [
+        {
+          "title": "Scope and status",
+          "body": "This draft describes the implemented data flows of the Agent Store test service. Real billing is not enabled. The operator’s legal identity, final contact address and production processing rules remain pending and must be published before launch."
+        },
+        {
+          "title": "Accounts, sessions and favorites",
+          "bullets": [
+            "When you choose GitHub or Google sign-in, we store the account information needed for authentication and display, such as provider identity, email, name and avatar, together with sign-in sessions. Favorites associate resource identifiers and timestamps with your account.",
+            "Desktop sign-in registers a device session on the server. The client stores its credential in the operating system credential store. Signing out removes the local credential and revokes that session; an offline revocation is completed after connectivity returns."
+          ]
+        },
+        {
+          "title": "Orders and refunds",
+          "body": "The prepared payment integration stores order, payment, refund and buyer identifiers, associated email, amounts, currency, subscription status and event timestamps to reconcile billing and access. It currently accepts only signature-verified test events, not real billing. We do not directly collect full payment-card credentials. Payment responsibilities still require confirmation under the effective merchant agreement."
+        },
+        {
+          "title": "Local content and optional backup",
+          "body": "The client manages resources, provider configurations, API keys and local usage. To perform a call you initiate, the local relay sends the relevant request and authentication material to the upstream you configure. If you enable GitHub or Git backup, selected content is sent to the repository you authorize; this does not upload every local file to the store. Review the selected content and your upstream services’ privacy rules."
+        },
+        {
+          "title": "Installed state and supplemental search",
+          "bullets": [
+            "The website asks the local desktop client for installed state directly from your browser. The result is used to show installed items; the installation list is not sent to the store server.",
+            "Supplemental search sends the query to the skill directories named by the interface, such as ClawHub, Tencent SkillHub or SkillsMP, only after you confirm that search. It does not send your account, cookies or client IP address. The server retains a query digest for caching, not the original query."
+          ]
+        },
+        {
+          "title": "Providers and processing locations",
+          "body": "GitHub and Google provide sign-in. GitHub or your chosen Git service may host a backup you enable. Waffo is the intended payment service. The current test backend runs on controlled hosts in the United States, with account and business data in our controlled backend; Cloudflare provides infrastructure including the public ingress. Third parties may process data in other countries. Production locations, responsibilities and rules must be verified and published before activation."
+        },
+        {
+          "title": "Analytics and cookies",
+          "body": "The service uses necessary sign-in cookies and security/operational logs. The current test service does not provide Vercel Analytics / Speed Insights access or performance analytics. Enabling analytics requires checking the data sent, updating this policy and meeting applicable notice or consent requirements first. The service does not provide cross-site advertising tracking."
+        },
+        {
+          "title": "Retention, security and requests",
+          "body": "We use access controls, encrypted transport and protected session storage. Requests to access, correct, export or delete account data are handled manually after verification through the support email below; this is not instant self-service. Final retention periods, backup deletion arrangements and legally required retention remain pending and must be published before production use. This draft does not promise an unimplemented deletion deadline."
+        },
+        {
+          "title": "Changes and contact",
+          "body": "Changes to data flows, providers or rules require updating this policy first and providing any applicable notice. Use the clickable support email below for questions about your data or this draft."
+        }
+      ]
+    }
+  }
+}

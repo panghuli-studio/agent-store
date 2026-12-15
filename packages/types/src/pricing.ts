@@ -1,3 +1,6 @@
+// Production merchant identity, contract and policies require a separate approval.
+export const BILLING_ENABLED = false
+
 /**
  * Single source of truth for Pro pricing. Consumed by the store pricing page,
  * the checkout API, and the Waffo product-setup scripts so the three never drift

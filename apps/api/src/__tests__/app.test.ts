@@ -65,7 +65,7 @@ test('POST /api/webhooks/waffo rejects a bad signature with 401', async () => {
   expect(res.status).toBe(401)
 })
 
-test('POST /api/billing/checkout returns 501 when billing is not configured', async () => {
+test('POST /api/billing/checkout is blocked pending merchant approval', async () => {
   const res = await app.fetch(
     new Request('http://localhost/api/billing/checkout', {
       method: 'POST',
@@ -73,7 +73,8 @@ test('POST /api/billing/checkout returns 501 when billing is not configured', as
       body: JSON.stringify({ period: 'monthly' }),
     })
   )
-  expect(res.status).toBe(501)
+  expect(res.status).toBe(503)
+  expect(await res.json()).toEqual({ error: 'Billing is unavailable pending merchant approval' })
 })
 
 test('GET /api/entitlements requires an email', async () => {

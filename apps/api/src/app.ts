@@ -8,6 +8,8 @@ import { verifyWebhook, type WebhookEvent, type WebhookEventData } from '@waffo/
 import { getDb, type DbEnv } from './db/client'
 import type { AuthEnv } from './auth-token'
 import { getWaffoClient, proProductId, checkoutSuccessUrl, trialFlag, type WaffoEnv, type BillingPlan } from './waffo'
+import { BILLING_ENABLED } from './billing-availability'
+import { refundRecordFromEvent } from './refunds'
 import { canCancel, canResume, subscriptionRecordFromEvent, subscriptionView, type SubscriptionStatus } from './billing'
 import { cancelSubscription, customerPortalUrl, resumeSubscription } from './billing-management'
 import { getAuthUser } from './auth'
@@ -93,6 +95,7 @@ app.route(
 // The post-payment redirect comes only from WAFFO_CHECKOUT_SUCCESS_URL: a URL taken
 // from the request body would let anyone send buyers to their own site.
 app.post('/api/billing/checkout', async (c) => {
+  if (!BILLING_ENABLED) return c.json({ error: 'Billing is unavailable pending merchant approval' }, 503)
   const body = (await c.req.json().catch(() => ({}))) as {
     period?: BillingPlan
     email?: string
@@ -166,21 +169,26 @@ app.post('/api/billing/checkout', async (c) => {
 })
 
 // Waffo webhook receiver. Verifies the RSA signature over the RAW body, dedups
-// on the delivery id, and upserts the subscription. Must respond 200 quickly.
+// by store, environment, event type and business event id, then updates app.db.
 app.post('/api/webhooks/waffo', async (c) => {
   const body = await c.req.text() // raw text — parsing as JSON would break the signature
   const signature = c.req.header('x-waffo-signature')
 
   let event: WebhookEvent<WebhookEventData>
   try {
-    event = verifyWebhook<WebhookEventData>(body, signature)
+    event = verifyWebhook<WebhookEventData>(body, signature, { environment: 'test' })
+    if (event.mode !== 'test') return c.text('Production billing is disabled', 403)
+    const expectedStore = c.env?.WAFFO_STORE_ID ?? process.env['WAFFO_STORE_ID']
+    if (!expectedStore) return c.text('Webhook store is not configured', 503)
+    if (event.storeId !== expectedStore) return c.text('Webhook store does not match', 403)
   } catch {
     return c.text('Invalid signature', 401)
   }
 
   try {
-    if (await isWebhookProcessed(c.env, event.id)) return c.text('OK')
-    await recordWebhook(c.env, event.id, event.eventType, subscriptionRecordFromEvent(event))
+    const key = JSON.stringify([event.storeId, event.mode, event.eventType, event.eventId])
+    if (await isWebhookProcessed(c.env, key)) return c.text('OK')
+    await recordWebhook(c.env, key, event.eventType, subscriptionRecordFromEvent(event), refundRecordFromEvent(event))
   } catch (e) {
     return fail(c, 500, 'Webhook processing failed', e)
   }

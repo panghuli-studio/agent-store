@@ -1,7 +1,8 @@
 import type { Plan } from '@as/types'
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { getDb, type Database, type DbEnv } from './db/client'
-import { processedWebhooks, subscriptions } from './db/schema'
+import { paymentRefunds, processedWebhooks, subscriptions } from './db/schema'
+import { fullyRefunded, type RefundRecord } from './refunds'
 import { planForSubscription, type SubscriptionRecord, type SubscriptionStatus } from './billing'
 
 /** Whether a webhook delivery id has already been processed (idempotent dedup). */
@@ -26,7 +27,8 @@ export async function recordWebhook(
   env: DbEnv | undefined,
   deliveryId: string,
   eventType: string,
-  record: SubscriptionRecord | null
+  record: SubscriptionRecord | null,
+  refund: RefundRecord | null = null
 ): Promise<void> {
   const db = getDb(env)
   // bun:sqlite is synchronous, so the callback must be too: drizzle commits as
@@ -35,7 +37,27 @@ export async function recordWebhook(
   // the store holds the lock.
   db.transaction(
     (tx) => {
+      const existing = refund ? tx.select().from(subscriptions).where(eq(subscriptions.waffoOrderId, refund.orderId)).get() : undefined
+      if (refund && existing && (existing.waffoStoreId !== refund.storeId || existing.mode !== refund.mode)) {
+        throw new Error('Refund order environment does not match')
+      }
       if (record) subscriptionUpsertQuery(tx, record).run()
+      if (refund) {
+        tx.insert(paymentRefunds).values({ ...refund, eventTimestamp: new Date(refund.eventTimestamp) }).onConflictDoNothing().run()
+      }
+      const orderId = refund?.orderId ?? record?.waffoOrderId
+      const order = orderId ? tx.select().from(subscriptions).where(eq(subscriptions.waffoOrderId, orderId)).get() : undefined
+      if (order?.billingPeriod === 'lifetime' && order.lifetimePaymentId) {
+        const rows = tx.select().from(paymentRefunds).where(and(
+          eq(paymentRefunds.storeId, order.waffoStoreId), eq(paymentRefunds.mode, order.mode),
+          eq(paymentRefunds.orderId, order.waffoOrderId), eq(paymentRefunds.paymentId, order.lifetimePaymentId)
+        )).all()
+        if (fullyRefunded(rows)) {
+          const newest = rows.reduce((latest, row) => row.eventTimestamp > latest ? row.eventTimestamp : latest, order.eventTimestamp ?? new Date(0))
+          tx.update(subscriptions).set({ status: 'canceled', eventTimestamp: newest, updatedAt: new Date() })
+            .where(eq(subscriptions.waffoOrderId, order.waffoOrderId)).run()
+        }
+      }
       tx.insert(processedWebhooks).values({ deliveryId, eventType }).onConflictDoNothing().run()
     },
     { behavior: 'immediate' }
@@ -66,6 +88,7 @@ export function subscriptionUpsertQuery(db: Pick<Database, 'insert'>, record: Su
     eventTimestamp: record.eventTimestamp ? new Date(record.eventTimestamp) : null,
     billingPeriod: record.billingPeriod,
     currentPeriodEnd: record.currentPeriodEnd,
+    lifetimePaymentId: record.lifetimePaymentId ?? null,
   }
   return db
     .insert(subscriptions)
@@ -81,6 +104,7 @@ export function subscriptionUpsertQuery(db: Pick<Database, 'insert'>, record: Su
         waffoStoreId: values.waffoStoreId,
         mode: values.mode,
         eventTimestamp: values.eventTimestamp,
+        lifetimePaymentId: sql`coalesce(excluded.lifetime_payment_id, ${subscriptions.lifetimePaymentId})`,
         // subscription.payment_succeeded carries no period fields.
         billingPeriod: sql`coalesce(excluded.billing_period, ${subscriptions.billingPeriod})`,
         currentPeriodEnd: sql`coalesce(excluded.current_period_end, ${subscriptions.currentPeriodEnd})`,

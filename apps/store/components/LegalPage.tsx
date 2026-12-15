@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import Link from 'next/link'
 import { getLocale, getTranslations } from 'next-intl/server'
 
@@ -16,7 +17,6 @@ interface LegalPageProps {
   other: 'privacy' | 'terms'
 }
 
-/** Privacy and terms are written in Chinese only; other locales say so instead of showing a machine translation. */
 export async function LegalPage({ title, updated, sections, other }: LegalPageProps) {
   const locale = await getLocale()
   const t = await getTranslations('site.legal')
@@ -25,16 +25,12 @@ export async function LegalPage({ title, updated, sections, other }: LegalPagePr
 
   return (
     <section className="page-hero">
-      <article lang="zh" className="narrow legal">
+      <article lang={locale} className="narrow legal">
         <h1 className="h1">{title}</h1>
         <p lang={locale} className="cap">
           <time dateTime={updated}>{t('updated', { date })}</time>
         </p>
-        {locale !== 'zh' && (
-          <p lang={locale} className="!mt-3 text-sm text-fg-2">
-            {t('zhOnly')}
-          </p>
-        )}
+        <p role="note" className="notice">{t('pending')}</p>
         {sections.map((s) => (
           <section key={s.title}>
             <h2>{s.title}</h2>
@@ -48,6 +44,7 @@ export async function LegalPage({ title, updated, sections, other }: LegalPagePr
             )}
           </section>
         ))}
+        <p><a className="link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
         <p lang={locale} className="legal-links">
           <Link href="/" className="link">
             {t('home')}

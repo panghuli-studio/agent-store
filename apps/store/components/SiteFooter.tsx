@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
 import { Brand } from './Header'
@@ -31,6 +32,7 @@ export async function SiteFooter() {
       links: [
         { href: '/privacy', label: t('privacy') },
         { href: '/terms', label: t('terms') },
+        { href: `mailto:${SUPPORT_EMAIL}`, label: t('support') },
       ],
     },
   ]
@@ -49,7 +51,7 @@ export async function SiteFooter() {
               <ul className="space-y-2.5">
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    {link.href.startsWith('http') ? (
+                    {link.href.startsWith('http') || link.href.startsWith('mailto:') ? (
                       <a href={link.href} className="text-sm text-fg-2 transition-colors hover:text-fg">
                         {link.label}
                       </a>

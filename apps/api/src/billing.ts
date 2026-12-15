@@ -17,6 +17,7 @@ export interface SubscriptionRecord {
   /** Null when the event carries no period; the stored value is then kept. */
   billingPeriod: string | null
   currentPeriodEnd: string | null
+  lifetimePaymentId?: string
 }
 
 /**
@@ -75,6 +76,7 @@ export function subscriptionRecordFromEvent(event: WebhookEvent<WebhookEventData
     eventTimestamp: event.timestamp,
     billingPeriod: event.eventType === 'order.completed' ? 'lifetime' : (data.billingPeriod ?? null),
     currentPeriodEnd: data.currentPeriodEnd ?? null,
+    ...(event.eventType === 'order.completed' ? { lifetimePaymentId: event.eventId } : {}),
   }
 }
 

@@ -3,6 +3,8 @@ import { test, expect, mock } from 'bun:test'
 // Replace the Waffo module so we can capture which checkout path ran and with
 // what params, without hitting the live payment API. wantsTrial keeps its real
 // rule (no trial for lifetime).
+mock.module('../billing-availability', () => ({ BILLING_ENABLED: true }))
+
 let lastCall: { method: 'authenticated' | 'anonymous'; args: Record<string, unknown> } | null = null
 mock.module('../waffo', () => ({
   proProductId: (_env: unknown, plan: string) => (plan === 'lifetime' ? 'prod_life' : 'prod_sub'),
