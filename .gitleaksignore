@@ -1,0 +1,11 @@
+# 2026-12-24: Mock UI data and explicit unit/loopback-server test credentials; historical fake GitHub PAT confirmed invalid in home-lab#512.
+08cb4fa7d64dcff6155b54dee20badc782e81e68:apps/client-core/src/__tests__/engine.test.ts:generic-api-key:701
+08cb4fa7d64dcff6155b54dee20badc782e81e68:apps/client-core/src/relay/__tests__/provider-test.test.ts:generic-api-key:4
+0bc863031d5a558f7843157d40dab51a29d5c32b:test/desktop-linux/disconnect-probe.sh:github-oauth:66
+431a5f2ef94529323cf7a4914f5c2f2d2fe8acf0:test/desktop-linux/shots.sh:github-oauth:485
+4f80623fa3257fd23a96fa3731fe41e8a2aa87bb:apps/cli-gui/src/components/__tests__/BackupTab.test.tsx:generic-api-key:115
+817f2ac71aaac1e66d3736c146633f8145cf148f:apps/client-core/src/backup/__tests__/sync.test.ts:github-pat:331
+c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js:generic-api-key:15
+c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js:generic-api-key:36
+c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js:generic-api-key:39
+c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js:generic-api-key:40
