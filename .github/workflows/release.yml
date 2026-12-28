@@ -24,7 +24,9 @@ jobs:
     with:
       ref: ${{ inputs.tag || github.ref }}
     # desktop-smoke joins the tailnet with TS_OAUTH_* to reach the test catalog.
-    secrets: inherit
+    secrets:
+      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+      TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
 
   release:
     needs: smoke

@@ -1,8 +1,8 @@
 # Desktop client on macOS and Windows: smoke test
 
-The `desktop-smoke` workflow builds the macOS universal `.dmg` and the Windows `.msi` and `-setup.exe` the same way `release.yml` does (same matrix, sidecar build and `tauri-action` arguments, but no tag, so nothing is uploaded). It then installs and starts them on GitHub's `macos-latest` and `windows-latest` runners. Linux has its own, deeper check in `test/desktop-linux/` (`desktop-shots`).
+The `desktop-smoke` workflow builds the macOS universal `.dmg` and the Windows `.msi` and `-setup.exe` the same way `release.yml` does (same matrix, sidecar build and `tauri-action` arguments, but no tag, so nothing is uploaded). It then installs and starts them on GitHub's `macos-latest` and `windows-latest` runners.
 
-It runs on pull requests that change `apps/cli-gui`, `apps/cli`, `apps/client-core`, `packages` or this directory. It can also be started by hand (`gh workflow run desktop-smoke.yml -r <branch>`), and `release.yml` runs it before it publishes a release. The artifacts are `desktop-smoke-macOS` and `desktop-smoke-Windows`, each holding `result.txt`, the sidecar transcript `sidecar.txt`, screenshots and logs.
+Only the release workflow calls these checks, before uploading installers. The artifacts are `desktop-smoke-macOS` and `desktop-smoke-Windows`, each holding `result.txt`, the sidecar transcript `sidecar.txt`, screenshots and logs.
 
 ## What is checked
 
