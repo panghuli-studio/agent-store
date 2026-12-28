@@ -291,7 +291,7 @@ make db-reset  # 删掉本地 app.db 重建
 
 ## 桌面安装包分发
 
-PR 合入 `main` 后，Release Please 根据提交记录更新升版 PR。合并提案前，核对 `apps/cli-gui/src-tauri/` 下的 `tauri.conf.json`、`Cargo.toml` 和 `Cargo.lock` 中的 `app` 版本。获准发布后，给合并提交打对应版本标签。
+工作室的集中发布任务定期检查 `main` 上已合并的变更，由 Release Please 更新升版 PR。合并提案前，核对 `apps/cli-gui/src-tauri/` 下的 `tauri.conf.json`、`Cargo.toml` 和 `Cargo.lock` 中的 `app` 版本。获准发布后，给合并提交打对应版本标签。
 
 推 `v*` tag 后，`release` 工作流构建 macOS（通用版 .dmg）、Windows（.exe / .msi）和 Linux（.deb / .rpm / .AppImage）安装包，发布到同名的 GitHub Release。
 
