@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "separate-pull-requests": false,
+  "include-component-in-tag": false,
+  "bootstrap-sha": "b98f21b074ddf083d29f51b30932f9829ea4e293",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "apps/cli-gui/src-tauri/Cargo.toml",
+          "jsonpath": "$.package.version"
+        },
+        {
+          "type": "toml",
+          "path": "apps/cli-gui/src-tauri/Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value==\"app\")].version"
+        },
+        {
+          "type": "json",
+          "path": "apps/cli-gui/src-tauri/tauri.conf.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    }
+  }
+}
