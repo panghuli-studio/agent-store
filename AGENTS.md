@@ -97,3 +97,12 @@ Required steps before calling UI work complete:
 - A change that only eases the symptom is not a fix: retries, larger timeouts or limits, swallowed errors, silenced or relaxed alerts, workarounds, less concurrency. It may merge as a stopgap only if the pull request says so and uses `Refs`, not `Closes`; the issue stays open until the cause is fixed.
 - If the cause is not found, write down what was ruled out and what data is missing, and add the measurement that would find it instead of guessing.
 - A review of a bug fix asks for changes when the pull request has no evidenced root cause or presents a mitigation as the fix.
+
+
+<!-- studio:governance:start -->
+## Studio collaboration
+
+- Read the repository and directory instructions before editing. Keep each PR focused and preserve unrelated changes.
+- Validate affected components and report the checks and any gaps. Keep credentials, user records and private infrastructure details out of commits, logs and PRs.
+- For shared changes, identify affected clients and release channels. A merge reminder requests a decision. Follow the project's release authorization and verify the published version separately.
+<!-- studio:governance:end -->
