@@ -1,3 +1,2 @@
 [test]
-environment = "happy-dom"
 preload = ["./test-setup.ts"]
