@@ -1,6 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "separate-pull-requests": false,
+  "pull-request-header": "Version update",
+  "pull-request-footer": "Review version files and release notes before merging.",
   "include-component-in-tag": false,
   "bootstrap-sha": "b98f21b074ddf083d29f51b30932f9829ea4e293",
   "packages": {
