@@ -1,0 +1,9 @@
+name: Propose version changes
+on:
+  push:
+    branches: [main]
+permissions:
+  id-token: write
+jobs:
+  propose:
+    uses: panghuli-studio/.github/.github/workflows/release-please.yml@86f5bcddb86a751828ae461a3eaf69357f45bdde
