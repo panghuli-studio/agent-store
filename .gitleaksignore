@@ -1,4 +1,4 @@
-# 2026-12-24: Mock UI data and explicit unit/loopback-server test credentials; historical fake GitHub PAT confirmed invalid in home-lab#512.
+# Verified test fixtures and static design mockups (invalid CRC32 checksums / synthetic placeholders).
 08cb4fa7d64dcff6155b54dee20badc782e81e68:apps/client-core/src/__tests__/engine.test.ts:generic-api-key:701
 08cb4fa7d64dcff6155b54dee20badc782e81e68:apps/client-core/src/relay/__tests__/provider-test.test.ts:generic-api-key:4
 0bc863031d5a558f7843157d40dab51a29d5c32b:test/desktop-linux/disconnect-probe.sh:github-oauth:66
@@ -9,3 +9,26 @@ c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js
 c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js:generic-api-key:36
 c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js:generic-api-key:39
 c5359e65a34b48b76a76c1ecc49adf3e164bac7c:docs/design/mockups/client-app/state.js:generic-api-key:40
+
+# 2026-12-30: Pre-squash PR #202 commit of synthetic 13-char UI test token in BackupTab.test.tsx.
+63bf510f263a0ba9708a2f333b5b818751ab19d1:apps/cli-gui/src/components/__tests__/BackupTab.test.tsx:generic-api-key:115
+# 2026-12-30: Pre-squash PR #197 commit of synthetic unit-test API key against api.one.example in engine.test.ts.
+b7251453b6b92e6dfb9cc67f627c36efc9071f66:apps/client-core/src/__tests__/engine.test.ts:generic-api-key:701
+# 2026-12-30: Pre-squash PR #186 commit of fake GitHub PAT (invalid CRC32 checksum) used to test secret-leak blocking in sync.test.ts.
+64c3ec86cb838c2e0eb2f6fef643d2d4cb51ff7c:apps/client-core/src/backup/__tests__/sync.test.ts:github-pat:331
+# 2026-12-30: Pre-squash PR #197 commit of synthetic unit-test API key used with fakeFetch in provider-test.test.ts.
+b7251453b6b92e6dfb9cc67f627c36efc9071f66:apps/client-core/src/relay/__tests__/provider-test.test.ts:generic-api-key:4
+# 2026-12-30: Pre-squash PR #167 commit of truncated 19-char mock Context7 key in static design prototype state.js.
+8d1f74b28a0909d95c49fb47b54e46bac35b8ae1:docs/design/mockups/client-app/state.js:generic-api-key:15
+# 2026-12-30: Pre-squash PR #167 commit of truncated 19-char mock Context7 key in static design prototype state.js.
+f2b6795733e5e25c20fd12cde971964bf3c2b814:docs/design/mockups/client-app/state.js:generic-api-key:15
+# 2026-12-30: Pre-squash PR #167 commit of truncated 19-char mock Context7 key in static design prototype state.js.
+dd3387379e6a35776fcc9416c445b7cd8d514a41:docs/design/mockups/client-app/state.js:generic-api-key:19
+# 2026-12-30: Pre-squash PR #167 commit of short synthetic mock SkyAPI key in static design prototype state.js.
+dd3387379e6a35776fcc9416c445b7cd8d514a41:docs/design/mockups/client-app/state.js:generic-api-key:23
+# 2026-12-30: Pre-squash PR #167 commit of truncated 25-char mock OpenRouter key in static design prototype state.js.
+dd3387379e6a35776fcc9416c445b7cd8d514a41:docs/design/mockups/client-app/state.js:generic-api-key:24
+# 2026-12-30: Pre-squash PR #237 commit of synthetic GitHub OAuth token (invalid CRC32 checksum) for loopback fake-github.py.
+3d83defd21d46949a41dbdcbf6fc1452404a56bc:test/desktop-linux/disconnect-probe.sh:github-oauth:66
+# 2026-12-30: Pre-squash PR #235 commit of synthetic GitHub OAuth token (invalid CRC32 checksum) for loopback fake-github.py.
+b515bf37c5a2e16d772571fde586135a8bb87214:test/desktop-linux/shots.sh:github-oauth:485
